@@ -1,0 +1,9 @@
+node_modules
+dist
+.env
+*.log
+.DS_Store
+coverage
+apps/mobile/.expo
+armazenamento
+apps/api/armazenamento

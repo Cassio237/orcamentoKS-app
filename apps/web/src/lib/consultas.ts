@@ -1,0 +1,154 @@
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
+import type {
+  Cliente,
+  ClienteInput,
+  Empresa,
+  ItemEstoque,
+  ItemEstoqueInput,
+  Orcamento,
+  OrcamentoResumo,
+  Pagina,
+  Resumo,
+  StatusOrcamento,
+  Usuario,
+} from '@orcamentoks/shared';
+import { api, mensagemErro, qs } from './api';
+
+interface ListaParams {
+  busca?: string;
+  pagina?: number;
+  porPagina?: number;
+}
+
+const erroToast = (e: unknown) => toast.error(mensagemErro(e));
+
+// ---------- Orçamentos ----------
+export const useOrcamentos = (p: ListaParams & { status?: StatusOrcamento }) =>
+  useQuery({
+    queryKey: ['orcamentos', p],
+    queryFn: () => api.get<Pagina<OrcamentoResumo>>(`/orcamentos${qs({ ...p })}`),
+    placeholderData: keepPreviousData,
+  });
+
+export const useResumo = () => useQuery({ queryKey: ['orcamentos', 'resumo'], queryFn: () => api.get<Resumo>('/orcamentos/resumo') });
+
+export const useOrcamento = (id?: string) =>
+  useQuery({ queryKey: ['orcamentos', id], queryFn: () => api.get<Orcamento>(`/orcamentos/${id}`), enabled: !!id });
+
+export const useNovoOrcamentoPadrao = (ativo: boolean) =>
+  useQuery({
+    queryKey: ['orcamentos', 'novo'],
+    queryFn: () => api.get<{ numero: number; data: string; validade: string; observacoes: string }>('/orcamentos/novo'),
+    enabled: ativo,
+    staleTime: 0,
+  });
+
+export function useInvalidarTudo() {
+  const qc = useQueryClient();
+  return () => {
+    qc.invalidateQueries({ queryKey: ['orcamentos'] });
+    qc.invalidateQueries({ queryKey: ['estoque'] });
+    qc.invalidateQueries({ queryKey: ['clientes'] });
+  };
+}
+
+export function useMudarStatus() {
+  const invalidar = useInvalidarTudo();
+  return useMutation({
+    mutationFn: ({ id, status }: { id: string; status: StatusOrcamento }) => api.patch<Orcamento>(`/orcamentos/${id}/status`, { status }),
+    onSuccess: invalidar,
+    onError: erroToast,
+  });
+}
+
+export function useDuplicar() {
+  const invalidar = useInvalidarTudo();
+  return useMutation({
+    mutationFn: (id: string) => api.post<Orcamento>(`/orcamentos/${id}/duplicar`),
+    onSuccess: invalidar,
+    onError: erroToast,
+  });
+}
+
+export function useExcluirOrcamento() {
+  const invalidar = useInvalidarTudo();
+  return useMutation({ mutationFn: (id: string) => api.delete(`/orcamentos/${id}`), onSuccess: invalidar, onError: erroToast });
+}
+
+// ---------- Clientes ----------
+export const useClientes = (p: ListaParams) =>
+  useQuery({
+    queryKey: ['clientes', p],
+    queryFn: () => api.get<Pagina<Cliente>>(`/clientes${qs({ ...p })}`),
+    placeholderData: keepPreviousData,
+  });
+
+export function useSalvarCliente() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, dados }: { id?: string; dados: ClienteInput }) =>
+      id ? api.put<Cliente>(`/clientes/${id}`, dados) : api.post<Cliente>('/clientes', dados),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['clientes'] }),
+  });
+}
+
+export function useExcluirCliente() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.delete(`/clientes/${id}`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['clientes'] }),
+    onError: erroToast,
+  });
+}
+
+// ---------- Estoque ----------
+export const useEstoque = (p: ListaParams) =>
+  useQuery({
+    queryKey: ['estoque', p],
+    queryFn: () => api.get<Pagina<ItemEstoque>>(`/estoque${qs({ ...p })}`),
+    placeholderData: keepPreviousData,
+  });
+
+export interface Movimentacao {
+  id: string;
+  tipo: 'AJUSTE' | 'RESERVA' | 'LIBERACAO' | 'BAIXA';
+  quantidade: number;
+  motivo: string;
+  criadoEm: string;
+  orcamento: { id: string; numero: number } | null;
+}
+export const useMovimentacoes = (id?: string) =>
+  useQuery({ queryKey: ['estoque', id, 'movs'], queryFn: () => api.get<Movimentacao[]>(`/estoque/${id}/movimentacoes`), enabled: !!id });
+
+export function useSalvarItemEstoque() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, dados }: { id?: string; dados: ItemEstoqueInput }) =>
+      id ? api.put<ItemEstoque>(`/estoque/${id}`, dados) : api.post<ItemEstoque>('/estoque', dados),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['estoque'] }),
+  });
+}
+
+export function useAjustarEstoque() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, delta, motivo }: { id: string; delta: number; motivo: string }) =>
+      api.post<ItemEstoque>(`/estoque/${id}/ajuste`, { delta, motivo }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['estoque'] }),
+  });
+}
+
+export function useExcluirItemEstoque() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.delete(`/estoque/${id}`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['estoque'] }),
+    onError: erroToast,
+  });
+}
+
+// ---------- Empresa e usuários ----------
+export const useEmpresa = () => useQuery({ queryKey: ['empresa'], queryFn: () => api.get<Empresa>('/empresa') });
+export const useUsuarios = (ativo: boolean) =>
+  useQuery({ queryKey: ['usuarios'], queryFn: () => api.get<Usuario[]>('/usuarios'), enabled: ativo });

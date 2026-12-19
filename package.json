@@ -1,0 +1,22 @@
+{
+  "name": "orcamentoks",
+  "private": true,
+  "version": "1.0.0",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter @orcamentoks/api --filter @orcamentoks/web dev",
+    "build": "pnpm --filter @orcamentoks/web build && pnpm --filter @orcamentoks/api build",
+    "start": "pnpm --filter @orcamentoks/api start",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "db:up": "docker compose up -d db",
+    "db:migrate": "pnpm --filter @orcamentoks/api db:migrate",
+    "db:seed": "pnpm --filter @orcamentoks/api db:seed",
+    "db:generate": "pnpm --filter @orcamentoks/api db:generate",
+    "db:studio": "pnpm --filter @orcamentoks/api db:studio",
+    "mobile": "pnpm --filter @orcamentoks/mobile start"
+  }
+}

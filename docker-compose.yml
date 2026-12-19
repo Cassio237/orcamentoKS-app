@@ -1,0 +1,45 @@
+# Desenvolvimento:  docker compose up -d db      (só o banco; rode api/web com pnpm dev)
+# Tudo em Docker:   docker compose --profile completo up --build   (abre em http://localhost:3333)
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: orcamentoks
+    ports:
+      - "5432:5432"
+    volumes:
+      - dados-postgres:/var/lib/postgresql/data
+      - ./docker/criar-banco-testes.sql:/docker-entrypoint-initdb.d/criar-banco-testes.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d orcamentoks"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    restart: unless-stopped
+    profiles: ["completo"]
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgres://postgres:postgres@db:5432/orcamentoks
+      DATABASE_SSL: "false"
+      JWT_SECRET: ${JWT_SECRET:-troque-este-segredo-por-um-valor-longo-e-aleatorio}
+      APP_URL: http://localhost:3333
+    ports:
+      - "3333:3333"
+    volumes:
+      - arquivos:/app/armazenamento
+
+volumes:
+  dados-postgres:
+  arquivos:

@@ -1,0 +1,49 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/archivo';
+
+@theme {
+  --font-sans: 'Archivo Variable', ui-sans-serif, system-ui, sans-serif;
+
+  --color-grafite: #22262c;
+  --color-grafite-2: #343a42;
+  --color-fundo: #eceff3;
+  --color-linha: #d5dae1;
+  --color-texto: #22262c;
+  --color-suave: #5d6673;
+  --color-carbono: #2340a0;
+  --color-carbono-escuro: #1a3080;
+  --color-carbono-claro: #e7ecfa;
+  --color-marca: #f5c842;
+  --color-perigo: #b8402a;
+  --color-ok: #2f7a4f;
+}
+
+@layer base {
+  html { color: var(--color-texto); background: var(--color-fundo); -webkit-font-smoothing: antialiased; }
+  body { font-family: var(--font-sans); font-size: 15px; line-height: 1.5; }
+  :focus-visible { outline: 2px solid var(--color-carbono); outline-offset: 2px; }
+  input[type='number']::-webkit-inner-spin-button { opacity: 0.4; }
+}
+
+@utility num {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum';
+}
+
+/* Borda picotada do "canhoto" de total, como a parte destacável de um talão */
+@utility picote {
+  background-image: radial-gradient(circle at 7px 0, var(--color-fundo) 5px, transparent 5.5px);
+  background-size: 14px 10px;
+  background-repeat: repeat-x;
+  height: 10px;
+}
+
+@media print {
+  @page { size: A4; margin: 14mm; }
+  html, body { background: white !important; font-size: 11pt; }
+  .no-print { display: none !important; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
