@@ -77,7 +77,7 @@ const schema = z
     // ---------- Infra ----------
     /** Se definido, o limite de requisições é compartilhado entre instâncias via Redis. */
     REDIS_URL: z.preprocess(vazioParaUndefined, z.string().optional()),
-    LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).optional(),
+    LOG_LEVEL: z.preprocess(vazioParaUndefined, z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).optional()),
   })
   .superRefine((e, ctx) => {
     if (e.EMAIL_DRIVER === 'smtp' && !e.SMTP_HOST) ctx.addIssue({ code: 'custom', path: ['SMTP_HOST'], message: 'Obrigatório com EMAIL_DRIVER=smtp' });

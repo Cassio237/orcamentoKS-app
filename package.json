@@ -14,6 +14,7 @@
     "test": "pnpm -r test",
     "db:up": "docker compose up -d db",
     "db:migrate": "pnpm --filter @orcamentoks/api db:migrate",
+    "db:testar": "pnpm --filter @orcamentoks/api db:testar",
     "db:seed": "pnpm --filter @orcamentoks/api db:seed",
     "db:generate": "pnpm --filter @orcamentoks/api db:generate",
     "db:studio": "pnpm --filter @orcamentoks/api db:studio",

@@ -11,6 +11,7 @@
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx --env-file-if-exists=../../.env src/cli/migrar.ts",
+    "db:testar": "tsx --env-file-if-exists=../../.env src/cli/testar-conexao.ts",
     "db:seed": "tsx --env-file-if-exists=../../.env src/db/seed.ts",
     "db:studio": "drizzle-kit studio"
   },
