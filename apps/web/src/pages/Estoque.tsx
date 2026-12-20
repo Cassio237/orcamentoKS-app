@@ -1,18 +1,22 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Link } from 'react-router';
 import { toast } from 'sonner';
-import { History, Pencil, Plus, Trash2 } from 'lucide-react';
+import { History, ImagePlus, Pencil, Plus, Trash2 } from 'lucide-react';
 import { ajusteEstoqueSchema, formatarMoeda, itemEstoqueSchema, type ItemEstoque, type ItemEstoqueInput } from '@orcamentoks/shared';
 import type { z } from 'zod';
-import { useAjustarEstoque, useEstoque, useExcluirItemEstoque, useMovimentacoes, useSalvarItemEstoque, type Movimentacao } from '@/lib/consultas';
+import { useAjustarEstoque, useEstoque, useExcluirItemEstoque, useFotoItemEstoque, useMovimentacoes, useSalvarItemEstoque, type Movimentacao } from '@/lib/consultas';
+import { mensagemErro, urlArquivo } from '@/lib/api';
 import { aplicarErrosApi } from '@/lib/formulario';
+import { prepararFoto } from '@/lib/imagem';
 import { useDebounce } from '@/hooks/useDebounce';
+import { useUrlBlob } from '@/hooks/useUrlBlob';
 import { cn, formatarQtd } from '@/lib/utils';
 import { Botao } from '@/components/ui/botao';
-import { Campo, Input } from '@/components/ui/campos';
+import { Campo, Input, Textarea } from '@/components/ui/campos';
 import { Confirmar, Dialogo } from '@/components/ui/dialogo';
+import { Miniatura } from '@/components/ui/miniatura';
 import { Busca, Cabecalho, Carregando, Paginacao, Tabela, Vazio } from '@/components/ui/diversos';
 
 export function Estoque() {
@@ -61,8 +65,13 @@ export function Estoque() {
               {q.data.dados.map((i) => (
                 <tr key={i.id}>
                   <td>
-                    <span className="block font-medium">{i.nome}</span>
-                    {i.codigo && <span className="text-[13px] text-suave">{i.codigo}</span>}
+                    <div className="flex min-w-52 items-center gap-3">
+                      <Miniatura foto={i.foto} />
+                      <div className="min-w-0">
+                        <span className="block font-medium">{i.nome}</span>
+                        {(i.codigo || i.codigoExterno) && <span className="text-[13px] text-suave">{[i.codigo, i.codigoExterno].filter(Boolean).join(' · ')}</span>}
+                      </div>
+                    </div>
                   </td>
                   <td className="num text-right">{formatarMoeda(i.precoUnitario)}</td>
                   <td className="num text-right">{formatarQtd(i.quantidadeEstoque)} {i.unidade}</td>
@@ -103,17 +112,26 @@ export function Estoque() {
 
 function FormItem({ item, aoFechar }: { item?: ItemEstoque; aoFechar: () => void }) {
   const salvar = useSalvarItemEstoque();
+  const salvarFoto = useFotoItemEstoque();
+  // undefined: sem mudança; null: remover a atual; Blob: enviar ao salvar
+  const [foto, setFoto] = useState<Blob | null | undefined>();
   const f = useForm<ItemEstoqueInput>({
     resolver: zodResolver(itemEstoqueSchema),
     defaultValues: item
-      ? { nome: item.nome, codigo: item.codigo, unidade: item.unidade, precoUnitario: item.precoUnitario, quantidadeEstoque: item.quantidadeEstoque }
-      : { nome: '', codigo: '', unidade: 'UN', precoUnitario: '', quantidadeEstoque: 0 },
+      ? { nome: item.nome, codigo: item.codigo, codigoExterno: item.codigoExterno, informacoes: item.informacoes, unidade: item.unidade, precoUnitario: item.precoUnitario, quantidadeEstoque: item.quantidadeEstoque }
+      : { nome: '', codigo: '', codigoExterno: '', informacoes: '', unidade: 'UN', precoUnitario: '', quantidadeEstoque: 0 },
   });
   const e = f.formState.errors;
   const enviar = f.handleSubmit(async (dados) => {
     try {
-      await salvar.mutateAsync({ id: item?.id, dados });
-      toast.success(item ? 'Item atualizado' : 'Item cadastrado');
+      const salvo = await salvar.mutateAsync({ id: item?.id, dados });
+      try {
+        if (foto || (foto === null && item?.foto)) await salvarFoto.mutateAsync({ id: salvo.id, foto });
+        toast.success(item ? 'Item atualizado' : 'Item cadastrado');
+      } catch (err) {
+        // O item já foi salvo: fecha mesmo assim, para não cadastrar de novo ao repetir
+        toast.error(`O item foi salvo, mas a foto não foi atualizada: ${mensagemErro(err)}`);
+      }
       aoFechar();
     } catch (err) {
       aplicarErrosApi(err, f.setError);
@@ -122,11 +140,15 @@ function FormItem({ item, aoFechar }: { item?: ItemEstoque; aoFechar: () => void
   return (
     <Dialogo aberto aoMudar={(a) => !a && aoFechar()} titulo={item ? 'Editar item' : 'Novo item de estoque'}>
       <form onSubmit={enviar} noValidate className="grid gap-4 sm:grid-cols-6">
-        <Campo rotulo="Nome" erro={e.nome?.message} className="sm:col-span-4">
+        <FotoItem atual={item?.foto ?? null} nova={foto} aoMudar={setFoto} />
+        <Campo rotulo="Nome" erro={e.nome?.message} className="sm:col-span-6">
           {(p) => <Input {...p} autoFocus {...f.register('nome')} />}
         </Campo>
-        <Campo rotulo="Código" erro={e.codigo?.message} className="sm:col-span-2">
+        <Campo rotulo="Código" erro={e.codigo?.message} className="sm:col-span-3">
           {(p) => <Input {...p} {...f.register('codigo')} />}
+        </Campo>
+        <Campo rotulo="Código externo" erro={e.codigoExterno?.message} dica="Do fabricante ou fornecedor" className="sm:col-span-3">
+          {(p) => <Input {...p} {...f.register('codigoExterno')} />}
         </Campo>
         <Campo rotulo="Preço unitário (R$)" erro={e.precoUnitario?.message} className="sm:col-span-3">
           {(p) => <Input {...p} type="number" min={0} step="0.01" inputMode="decimal" className="num" {...f.register('precoUnitario')} />}
@@ -139,6 +161,9 @@ function FormItem({ item, aoFechar }: { item?: ItemEstoque; aoFechar: () => void
             {(p) => <Input {...p} type="number" min={0} step="any" inputMode="decimal" className="num" {...f.register('quantidadeEstoque')} />}
           </Campo>
         )}
+        <Campo rotulo="Informações" erro={e.informacoes?.message} className="sm:col-span-6">
+          {(p) => <Textarea {...p} rows={3} placeholder="Medidas, aplicação, fornecedor…" {...f.register('informacoes')} />}
+        </Campo>
         {item && <p className="text-sm text-suave sm:col-span-6">Para mudar a quantidade, use “Ajustar” na lista. Assim fica registrado no histórico.</p>}
         <div className="flex justify-end gap-2 sm:col-span-6">
           <Botao variante="secundario" onClick={aoFechar}>Cancelar</Botao>
@@ -146,6 +171,40 @@ function FormItem({ item, aoFechar }: { item?: ItemEstoque; aoFechar: () => void
         </div>
       </form>
     </Dialogo>
+  );
+}
+
+function FotoItem({ atual, nova, aoMudar }: { atual: string | null; nova: Blob | null | undefined; aoMudar: (f: Blob | null) => void }) {
+  const arquivo = useRef<HTMLInputElement>(null);
+  const urlNova = useUrlBlob(nova);
+  const url = nova === undefined ? urlArquivo(atual) : urlNova;
+  return (
+    <div className="flex items-center gap-4 sm:col-span-6">
+      <div className="grid size-24 shrink-0 place-items-center overflow-hidden rounded-md border border-linha bg-fundo/40 text-suave">
+        {url ? <img src={url} alt="Foto do item" className="size-full object-cover" /> : <ImagePlus className="size-6" aria-hidden />}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Botao variante="secundario" tamanho="sm" onClick={() => arquivo.current?.click()}>{url ? 'Trocar foto' : 'Adicionar foto'}</Botao>
+        {url && <Botao variante="fantasma" tamanho="sm" onClick={() => aoMudar(null)}>Remover</Botao>}
+      </div>
+      <input
+        ref={arquivo}
+        type="file"
+        accept="image/png,image/jpeg,image/webp"
+        aria-label="Foto do item"
+        hidden
+        onChange={async (ev) => {
+          const a = ev.target.files?.[0];
+          ev.target.value = '';
+          if (!a) return;
+          try {
+            aoMudar(await prepararFoto(a));
+          } catch (err) {
+            toast.error(mensagemErro(err));
+          }
+        }}
+      />
+    </div>
   );
 }
 

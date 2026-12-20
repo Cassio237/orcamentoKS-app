@@ -1,5 +1,5 @@
-import type { Cliente, Empresa, ItemEstoque, Orcamento, OrcamentoResumo, Usuario } from '@orcamentoks/shared';
-import type { clientes, empresas, itensEstoque, orcamentoItens, orcamentoPecas, orcamentos, usuarios } from '../db/schema';
+import type { Cliente, Empresa, ItemEstoque, Orcamento, OrcamentoResumo, RelatorioTecnico, Servico, Usuario } from '@orcamentoks/shared';
+import type { clientes, empresas, itensEstoque, orcamentoItens, orcamentoPecas, orcamentos, relatorioFotos, relatoriosTecnicos, servicoEstoque, usuarios } from '../db/schema';
 
 type Sel<T extends { $inferSelect: unknown }> = T['$inferSelect'];
 
@@ -41,11 +41,34 @@ export const itemEstoqueDto = (i: Sel<typeof itensEstoque>): ItemEstoque => ({
   id: i.id,
   nome: i.nome,
   codigo: i.codigo,
+  codigoExterno: i.codigoExterno,
+  informacoes: i.informacoes,
+  foto: i.fotoChave ? `/arquivos/${i.fotoChave}` : null,
   unidade: i.unidade,
   precoUnitario: i.precoUnitario,
   quantidadeEstoque: i.quantidadeEstoque,
   quantidadeReservada: i.quantidadeReservada,
   quantidadeDisponivel: arred3(i.quantidadeEstoque - i.quantidadeReservada),
+});
+
+export const servicoDto = (s: Sel<typeof servicoEstoque>): Servico => ({
+  id: s.id,
+  nome: s.nome,
+  codigo: s.codigo,
+  codigoExterno: s.codigoExterno,
+  precoBase: s.precoBase,
+});
+
+export type RelatorioCompleto = Sel<typeof relatoriosTecnicos> & { fotos: Sel<typeof relatorioFotos>[] };
+
+export const relatorioDto = (orcamentoId: string, r: RelatorioCompleto | undefined): RelatorioTecnico => ({
+  descricao: r?.descricao ?? '',
+  fotos: (r?.fotos ?? []).map((f) => ({
+    id: f.id,
+    legenda: f.legenda,
+    arquivo: `/orcamentos/${orcamentoId}/relatorio/fotos/${f.id}/arquivo`,
+  })),
+  atualizadoEm: r?.atualizadoEm.toISOString() ?? null,
 });
 
 export const orcamentoResumoDto = (o: Sel<typeof orcamentos>): OrcamentoResumo => ({
@@ -75,8 +98,10 @@ export const orcamentoDto = (o: OrcamentoCompleto): Orcamento => ({
     telefone: o.clienteTelefone,
     email: o.clienteEmail,
   },
+  codigoCliente: o.codigoCliente,
   itens: o.itens.map((i) => ({
     id: i.id,
+    servicoId: i.servicoId,
     tipo: i.tipo,
     descricao: i.descricao,
     valorUnitario: i.valorUnitario,

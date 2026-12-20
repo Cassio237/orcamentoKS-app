@@ -18,6 +18,8 @@ import { rotasUsuarios } from './routes/usuarios';
 import { rotasClientes } from './routes/clientes';
 import { rotasEstoque } from './routes/estoque';
 import { rotasOrcamentos } from './routes/orcamentos';
+import { rotasRelatorio } from './routes/relatorio';
+import { rotasServicos } from './routes/servicos';
 import { rotasArquivos } from './routes/arquivos';
 
 /** Versão atual da API. Apps antigos continuam usando a versão com que foram publicados. */
@@ -92,7 +94,9 @@ export async function criarApp() {
       await api.register(rotasUsuarios, { prefix: '/usuarios' });
       await api.register(rotasClientes, { prefix: '/clientes' });
       await api.register(rotasEstoque, { prefix: '/estoque' });
+      await api.register(rotasServicos, { prefix: '/servicos' });
       await api.register(rotasOrcamentos, { prefix: '/orcamentos' });
+      await api.register(rotasRelatorio, { prefix: '/orcamentos/:id/relatorio' });
       await api.register(rotasArquivos, { prefix: '/arquivos' });
     },
     { prefix: PREFIXO_API },

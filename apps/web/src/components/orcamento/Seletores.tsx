@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { formatarCpfCnpj, formatarMoeda, type Cliente, type ItemEstoque } from '@orcamentoks/shared';
-import { useClientes, useEstoque } from '@/lib/consultas';
+import { formatarCpfCnpj, formatarMoeda, type Cliente, type ItemEstoque, type Servico } from '@orcamentoks/shared';
+import { useClientes, useEstoque, useServicos } from '@/lib/consultas';
 import { useDebounce } from '@/hooks/useDebounce';
 import { cn, formatarQtd } from '@/lib/utils';
 import { Dialogo } from '@/components/ui/dialogo';
+import { Miniatura } from '@/components/ui/miniatura';
 import { Busca, Carregando, Tabela } from '@/components/ui/diversos';
 
 export function SeletorCliente({ aberto, aoMudar, aoEscolher }: { aberto: boolean; aoMudar: (a: boolean) => void; aoEscolher: (c: Cliente) => void }) {
@@ -80,8 +81,13 @@ export function SeletorEstoque({ aberto, aoMudar, aoEscolher }: { aberto: boolea
                 }}
               >
                 <td>
-                  <span className="font-medium">{i.nome}</span>
-                  {i.codigo && <span className="ml-2 text-[13px] text-suave">{i.codigo}</span>}
+                  <div className="flex items-center gap-3">
+                    <Miniatura foto={i.foto} />
+                    <div>
+                      <span className="font-medium">{i.nome}</span>
+                      {i.codigo && <span className="ml-2 text-[13px] text-suave">{i.codigo}</span>}
+                    </div>
+                  </div>
                 </td>
                 <td className="num text-right">{formatarMoeda(i.precoUnitario)}</td>
                 <td className="num text-right">{formatarQtd(i.quantidadeEstoque)}</td>
@@ -93,6 +99,43 @@ export function SeletorEstoque({ aberto, aoMudar, aoEscolher }: { aberto: boolea
             ))}
           </tbody>
         </Tabela>
+      )}
+    </Dialogo>
+  );
+}
+
+export function SeletorServico({ aberto, aoMudar, aoEscolher }: { aberto: boolean; aoMudar: (a: boolean) => void; aoEscolher: (s: Servico) => void }) {
+  const [busca, setBusca] = useState('');
+  const buscaD = useDebounce(busca);
+  const q = useServicos({ busca: buscaD, porPagina: 50 });
+  return (
+    <Dialogo aberto={aberto} aoMudar={aoMudar} titulo="Escolher serviço" descricao="O nome e o preço são copiados para o orçamento e podem ser alterados nele.">
+      <Busca valor={busca} aoMudar={setBusca} placeholder="Buscar por nome ou código" className="mb-3" />
+      {q.isLoading ? (
+        <Carregando />
+      ) : !q.data?.dados.length ? (
+        <p className="py-8 text-suave">{busca ? 'Nenhum serviço encontrado.' : 'Nenhum serviço cadastrado ainda. Cadastre em Serviços, no menu.'}</p>
+      ) : (
+        <ul className="divide-y divide-linha overflow-hidden rounded-md border border-linha">
+          {q.data.dados.map((s) => (
+            <li key={s.id}>
+              <button
+                type="button"
+                onClick={() => {
+                  aoEscolher(s);
+                  aoMudar(false);
+                }}
+                className="flex w-full items-center justify-between gap-4 px-4 py-3 text-left hover:bg-carbono-claro/50 focus-visible:bg-carbono-claro/50"
+              >
+                <span>
+                  <span className="font-medium">{s.nome}</span>
+                  {s.codigo && <span className="ml-2 text-[13px] text-suave">{s.codigo}</span>}
+                </span>
+                <span className="num shrink-0">{formatarMoeda(s.precoBase)}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
       )}
     </Dialogo>
   );

@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
+import { Image } from 'expo-image';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { formatarMoeda, type ItemEstoque } from '@orcamentoks/shared';
-import { api } from '@/lib/api';
+import { api, urlArquivo } from '@/lib/api';
 import { avisar } from '@/lib/avisos';
 import { useAjustarEstoque, useExcluirItemEstoque, useMovimentacoes, type Movimentacao } from '@/lib/consultas';
 import { aplicarErrosApi } from '@/lib/formulario';
@@ -65,6 +66,7 @@ export default function DetalheEstoque() {
         }}
       />
       <Tela atualizando={q.isRefetching} aoAtualizar={() => { q.refetch(); movs.refetch(); }}>
+        {!!i.foto && <Image source={{ uri: urlArquivo(i.foto) }} style={e.foto} contentFit="contain" accessibilityLabel={`Foto de ${i.nome}`} />}
         <Secao>
           <View style={e.numeros}>
             {[
@@ -79,8 +81,9 @@ export default function DetalheEstoque() {
             ))}
           </View>
           <T v="pequeno">
-            {[i.codigo && `Código ${i.codigo}`, `${formatarMoeda(i.precoUnitario)} por ${i.unidade}`].filter(Boolean).join('   ')}
+            {[i.codigo && `Código ${i.codigo}`, i.codigoExterno && `Cód. externo ${i.codigoExterno}`, `${formatarMoeda(i.precoUnitario)} por ${i.unidade}`].filter(Boolean).join('   ')}
           </T>
+          {!!i.informacoes && <T>{i.informacoes}</T>}
         </Secao>
 
         <Secao titulo="Ajustar estoque">
@@ -120,6 +123,7 @@ export default function DetalheEstoque() {
 }
 
 const e = StyleSheet.create({
+  foto: { height: 220, borderRadius: 8, borderWidth: 1, borderColor: cor.linha, backgroundColor: cor.branco },
   numeros: { flexDirection: 'row', gap: 8 },
   qtd: { fontFamily: fonte.semi, fontSize: 24, color: cor.texto, ...fonte.numeros },
   mov: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: cor.linha },

@@ -32,6 +32,11 @@ export function registrarTratamentoDeErros(app: FastifyInstance) {
     }
     // Erros do PostgreSQL (o Drizzle embrulha o erro original em `cause`)
     const pgCode = (erro as { code?: string }).code ?? (erro as { cause?: { code?: string } }).cause?.code;
+    const restricao = (erro as { constraint?: string }).constraint ?? (erro as { cause?: { constraint?: string } }).cause?.constraint;
+    if (pgCode === '23505' && restricao?.endsWith('_codigo_uq')) {
+      const msg = 'Já existe um cadastro com esse código';
+      return reply.status(409).send({ erro: msg, campos: { codigo: msg } });
+    }
     if (pgCode === '23505') return reply.status(409).send({ erro: 'Já existe um registro com esses dados' });
     if (pgCode === '22P02') return reply.status(404).send({ erro: 'Registro não encontrado' }); // id mal formatado
     if ((erro as FastifyError).code === 'FST_REQ_FILE_TOO_LARGE') return reply.status(413).send({ erro: 'Arquivo muito grande' });

@@ -84,7 +84,7 @@ export function renovarSessao(): Promise<Sessao | null> {
   return renovando;
 }
 
-async function requisicao<T>(metodo: string, caminho: string, corpo?: unknown): Promise<T> {
+async function autenticada(metodo: string, caminho: string, corpo?: unknown): Promise<Response> {
   // Renova um pouco antes de expirar, para não perder requisições
   if (tokenAcesso && Date.now() > expiraEm - 30_000) await renovarSessao();
   let r = await bruto(metodo, caminho, corpo);
@@ -92,8 +92,10 @@ async function requisicao<T>(metodo: string, caminho: string, corpo?: unknown): 
     const s = await renovarSessao();
     if (s) r = await bruto(metodo, caminho, corpo);
   }
-  return lerResposta<T>(r);
+  return r;
 }
+
+const requisicao = async <T>(metodo: string, caminho: string, corpo?: unknown) => lerResposta<T>(await autenticada(metodo, caminho, corpo));
 
 export const api = {
   get: <T>(c: string) => requisicao<T>('GET', c),
@@ -101,10 +103,15 @@ export const api = {
   put: <T>(c: string, b: unknown) => requisicao<T>('PUT', c, b),
   patch: <T>(c: string, b: unknown) => requisicao<T>('PATCH', c, b),
   delete: (c: string) => requisicao<void>('DELETE', c),
-  enviarArquivo: <T>(c: string, arquivo: Blob, nome: string) => {
+  enviarArquivo: <T>(c: string, arquivo: Blob, nome: string, metodo: 'PUT' | 'POST' = 'PUT') => {
     const f = new FormData();
     f.append('arquivo', arquivo, nome);
-    return requisicao<T>('PUT', c, f);
+    return requisicao<T>(metodo, c, f);
+  },
+  /** Baixa um arquivo que exige login (um <img src> comum não envia o token). */
+  baixar: async (c: string): Promise<Blob> => {
+    const r = await autenticada('GET', c);
+    return r.ok ? r.blob() : lerResposta<never>(r);
   },
 };
 

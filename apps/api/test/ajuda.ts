@@ -38,3 +38,19 @@ export function criarCliente(app: FastifyInstance, opcoes: { app?: boolean } = {
   };
   return c;
 }
+
+export const PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+  'base64',
+);
+
+/** Corpo de um envio de arquivo (campo "arquivo"), como o navegador monta. */
+export const multipart = (conteudo: Buffer, nome: string) => {
+  const limite = '----teste';
+  const corpo = Buffer.concat([
+    Buffer.from(`--${limite}\r\nContent-Disposition: form-data; name="arquivo"; filename="${nome}"\r\nContent-Type: image/png\r\n\r\n`),
+    conteudo,
+    Buffer.from(`\r\n--${limite}--\r\n`),
+  ]);
+  return { corpo, tipo: `multipart/form-data; boundary=${limite}` };
+};

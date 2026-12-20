@@ -7,7 +7,8 @@ App em **React Native + Expo (SDK 58)** com Expo Router. Usa a mesma API e o mes
 - Entrar, cadastrar empresa, recuperar senha
 - Orçamentos: lista com filtro por status e busca, criar, editar, duplicar, excluir, mudar status
 - **Enviar o orçamento em PDF** (WhatsApp, e-mail, Drive...) ou imprimir
-- Clientes (com atalhos para ligar e abrir o WhatsApp) e estoque (ajustes e histórico)
+- Clientes (com atalhos para ligar e abrir o WhatsApp), serviços e estoque (foto, ajustes e histórico)
+- Relatório técnico do orçamento: texto e fotos da câmera ou da galeria, com envio em PDF
 - Dados da empresa e logo (escolhida da galeria), dispositivos conectados, troca de senha
 
 A sessão fica guardada no cofre do aparelho (Keychain no iPhone, Keystore no Android). O app aparece em "Dispositivos conectados" no site e pode ser desconectado de lá.

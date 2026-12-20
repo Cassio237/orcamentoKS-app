@@ -1,6 +1,6 @@
 import { Suspense, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router';
-import { Boxes, FileText, LogOut, Menu, Settings, Users, X } from 'lucide-react';
+import { Boxes, FileText, LogOut, Menu, Settings, Users, Wrench, X } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/utils';
 import { api, mensagemErro } from '@/lib/api';
@@ -11,6 +11,7 @@ const itens = [
   { para: '/orcamentos', rotulo: 'Orçamentos', icone: FileText },
   { para: '/clientes', rotulo: 'Clientes', icone: Users },
   { para: '/estoque', rotulo: 'Estoque', icone: Boxes },
+  { para: '/servicos', rotulo: 'Serviços', icone: Wrench },
   { para: '/configuracoes', rotulo: 'Configurações', icone: Settings },
 ];
 

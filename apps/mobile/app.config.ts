@@ -35,7 +35,7 @@ const config: ExpoConfig = {
     'expo-secure-store',
     'expo-font',
     ['expo-splash-screen', { backgroundColor: '#22262C', image: './assets/splash-icon.png', imageWidth: 120 }],
-    ['expo-image-picker', { photosPermission: 'O OrçamentoKS usa suas fotos para escolher a logo da empresa.', cameraPermission: false, microphonePermission: false }],
+    ['expo-image-picker', { photosPermission: 'O OrçamentoKS usa suas fotos na logo da empresa, nos produtos e nos relatórios.', cameraPermission: 'O OrçamentoKS usa a câmera para fotografar produtos e serviços.', microphonePermission: false }],
   ],
   experiments: { typedRoutes: true },
 };

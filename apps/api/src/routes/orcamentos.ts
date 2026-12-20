@@ -15,14 +15,15 @@ import {
 } from '@orcamentoks/shared';
 import type { z } from 'zod';
 import { db, type Tx } from '../db';
-import { clientes, empresas, itensEstoque, orcamentoItens, orcamentoPecas, orcamentos } from '../db/schema';
+import { clientes, empresas, itensEstoque, orcamentoItens, orcamentoPecas, orcamentos, relatorioFotos, relatoriosTecnicos, servicoEstoque } from '../db/schema';
 import { AppError, conflito, naoEncontrado } from '../lib/erros';
 import { movimentarEstoqueDoOrcamento } from '../lib/estoque';
+import { removerArquivos } from '../lib/imagens';
 import { orcamentoDto, orcamentoResumoDto, type OrcamentoCompleto } from '../lib/serializar';
 import { escaparLike } from '../lib/util';
 
 type DadosOrcamento = z.output<typeof orcamentoSchema>;
-type Itens = { tipo: string; descricao: string; valorUnitario: number; quantidade: number; pecas: { nome: string; itemEstoqueId?: string | null; valorUnitario: number; quantidade: number }[] }[];
+type Itens = { servicoId?: string | null; tipo: string; descricao: string; valorUnitario: number; quantidade: number; pecas: { nome: string; itemEstoqueId?: string | null; valorUnitario: number; quantidade: number }[] }[];
 
 const hojeIso = () => {
   const d = new Date();
@@ -63,6 +64,7 @@ async function inserirItens(tx: Tx, orcamentoId: string, itens: Itens) {
       .values({
         orcamentoId,
         ordem,
+        servicoId: item.servicoId || null,
         tipo: item.tipo,
         descricao: item.descricao,
         valorUnitario: item.valorUnitario,
@@ -97,6 +99,12 @@ async function prepararCampos(tx: Tx, empresaId: string, dados: DadosOrcamento) 
     if (n !== idsEstoque.length) throw new AppError(400, 'Peça vinculada a um item de estoque inválido');
   }
 
+  const idsServico = [...new Set(dados.itens.map((i) => i.servicoId).filter((x): x is string => !!x))];
+  if (idsServico.length) {
+    const n = await tx.$count(servicoEstoque, and(eq(servicoEstoque.empresaId, empresaId), inArray(servicoEstoque.id, idsServico)));
+    if (n !== idsServico.length) throw new AppError(400, 'Item vinculado a um serviço inválido ou excluído do catálogo');
+  }
+
   const dadosCliente = { ...dados.cliente, email: dados.cliente.email ?? '' };
   let clienteId: string | null = null;
   if (dados.clienteId) {
@@ -125,6 +133,7 @@ async function prepararCampos(tx: Tx, empresaId: string, dados: DadosOrcamento) 
     clienteEndereco: dadosCliente.endereco,
     clienteTelefone: dadosCliente.telefone,
     clienteEmail: dadosCliente.email,
+    codigoCliente: dados.codigoCliente,
     descontoValor: dados.descontoValor,
     descontoTipo: dados.descontoTipo,
     subtotal: totais.subtotal,
@@ -279,7 +288,13 @@ export async function rotasOrcamentos(app: FastifyInstance) {
       .where(and(eq(orcamentos.id, req.params.id), eq(orcamentos.empresaId, empresaId)));
     if (!o) throw naoEncontrado('Orçamento');
     if (STATUS_BLOQUEADOS.includes(o.status)) throw conflito('Orçamentos aprovados ou concluídos não podem ser excluídos');
-    await db.delete(orcamentos).where(eq(orcamentos.id, o.id));
+    const fotos = await db
+      .select({ chave: relatorioFotos.chave })
+      .from(relatorioFotos)
+      .innerJoin(relatoriosTecnicos, eq(relatorioFotos.relatorioId, relatoriosTecnicos.id))
+      .where(eq(relatoriosTecnicos.orcamentoId, o.id));
+    await db.delete(orcamentos).where(eq(orcamentos.id, o.id)); // o relatório e as fotos saem do banco em cascata
+    await removerArquivos(req.log, ...fotos.map((f) => f.chave));
     return reply.status(204).send();
   });
 }

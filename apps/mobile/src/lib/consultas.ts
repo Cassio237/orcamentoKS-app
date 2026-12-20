@@ -9,11 +9,14 @@ import type {
   Orcamento,
   OrcamentoResumo,
   Pagina,
+  RelatorioTecnico,
   Resumo,
+  Servico,
+  ServicoInput,
   StatusOrcamento,
   Usuario,
 } from '@orcamentoks/shared';
-import { api, mensagemErro, qs } from './api';
+import { api, mensagemErro, qs, type ArquivoLocal } from './api';
 
 interface ListaParams {
   busca?: string;
@@ -147,6 +150,70 @@ export function useExcluirItemEstoque() {
     onError: erroToast,
   });
 }
+
+/** Envia a foto do item, ou remove a atual se `foto` for null. */
+export function useFotoItemEstoque() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, foto }: { id: string; foto: ArquivoLocal | null }) => {
+      if (foto) await api.enviarArquivo<ItemEstoque>(`/estoque/${id}/foto`, foto);
+      else await api.delete(`/estoque/${id}/foto`);
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['estoque'] }),
+  });
+}
+
+// ---------- Serviços ----------
+export function useSalvarServico() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, dados }: { id?: string; dados: ServicoInput }) =>
+      id ? api.put<Servico>(`/servicos/${id}`, dados) : api.post<Servico>('/servicos', dados),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['servicos'] }),
+  });
+}
+
+export function useExcluirServico() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.delete(`/servicos/${id}`),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['servicos'] });
+      qc.invalidateQueries({ queryKey: ['orcamentos'] }); // itens perdem o vínculo com o serviço
+    },
+    onError: erroToast,
+  });
+}
+
+// ---------- Relatório técnico ----------
+const chaveRelatorio = (orcamentoId: string) => ['orcamentos', orcamentoId, 'relatorio'];
+
+export const useRelatorio = (orcamentoId: string) =>
+  useQuery({ queryKey: chaveRelatorio(orcamentoId), queryFn: () => api.get<RelatorioTecnico>(`/orcamentos/${orcamentoId}/relatorio`) });
+
+/** Alterações do relatório. Toda rota devolve o relatório atualizado, que vai direto para o cache. */
+export function useAlterarRelatorio(orcamentoId: string) {
+  const qc = useQueryClient();
+  const base = `/orcamentos/${orcamentoId}/relatorio`;
+  const opcoes = { onSuccess: (r: RelatorioTecnico) => void qc.setQueryData(chaveRelatorio(orcamentoId), r), onError: erroToast };
+  return {
+    texto: useMutation({ mutationFn: (descricao: string) => api.put<RelatorioTecnico>(base, { descricao }), ...opcoes }),
+    enviarFoto: useMutation({ mutationFn: (foto: ArquivoLocal) => api.enviarArquivo<RelatorioTecnico>(`${base}/fotos`, foto, 'POST'), ...opcoes }),
+    legenda: useMutation({
+      mutationFn: ({ id, legenda }: { id: string; legenda: string }) => api.patch<RelatorioTecnico>(`${base}/fotos/${id}`, { legenda }),
+      ...opcoes,
+    }),
+    ordem: useMutation({ mutationFn: (ids: string[]) => api.put<RelatorioTecnico>(`${base}/fotos/ordem`, { ids }), ...opcoes }),
+    excluirFoto: useMutation({
+      mutationFn: (id: string) => api.delete(`${base}/fotos/${id}`).then(() => api.get<RelatorioTecnico>(base)),
+      ...opcoes,
+    }),
+  };
+}
+
+/** Imagem que exige login. O conteúdo de um endereço nunca muda. */
+export const useImagem = (caminho: string) =>
+  useQuery({ queryKey: ['imagem', caminho], queryFn: () => api.baixarImagem(caminho), staleTime: Infinity });
 
 // ---------- Empresa e usuários ----------
 export const useEmpresa = () => useQuery({ queryKey: ['empresa'], queryFn: () => api.get<Empresa>('/empresa') });

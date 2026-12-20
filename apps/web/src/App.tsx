@@ -12,6 +12,7 @@ const OrcamentoEditor = lazy(() => import('./pages/OrcamentoEditor').then((m) =>
 const OrcamentoDocumento = lazy(() => import('./pages/OrcamentoDocumento').then((m) => ({ default: m.OrcamentoDocumento })));
 const Clientes = lazy(() => import('./pages/Clientes').then((m) => ({ default: m.Clientes })));
 const Estoque = lazy(() => import('./pages/Estoque').then((m) => ({ default: m.Estoque })));
+const Servicos = lazy(() => import('./pages/Servicos').then((m) => ({ default: m.Servicos })));
 const Configuracoes = lazy(() => import('./pages/Configuracoes').then((m) => ({ default: m.Configuracoes })));
 
 function Protegida({ children }: { children: ReactNode }) {
@@ -45,6 +46,7 @@ export function App() {
         <Route path="/orcamentos/:id/editar" element={<OrcamentoEditor />} />
         <Route path="/clientes" element={<Clientes />} />
         <Route path="/estoque" element={<Estoque />} />
+        <Route path="/servicos" element={<Servicos />} />
         <Route path="/configuracoes" element={<Configuracoes />} />
         <Route path="*" element={<Navigate to="/orcamentos" replace />} />
       </Route>

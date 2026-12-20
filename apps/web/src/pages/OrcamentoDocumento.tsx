@@ -6,17 +6,17 @@ import {
   STATUS_BLOQUEADOS,
   STATUS_LABEL,
   TRANSICOES,
-  formatarCpfCnpj,
   formatarMoeda,
   totalLinha,
   type Orcamento,
   type StatusOrcamento,
 } from '@orcamentoks/shared';
-import { urlArquivo } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useDuplicar, useExcluirOrcamento, useMudarStatus, useOrcamento } from '@/lib/consultas';
-import { formatarData, formatarQtd } from '@/lib/utils';
+import { cn, formatarQtd } from '@/lib/utils';
 import { Botao } from '@/components/ui/botao';
+import { TopoFolha, estiloFolha } from '@/components/orcamento/Folha';
+import { Relatorio } from '@/components/orcamento/Relatorio';
 import { Confirmar } from '@/components/ui/dialogo';
 import { Carregando, SeloStatus, Vazio } from '@/components/ui/diversos';
 
@@ -28,6 +28,11 @@ const acaoStatus: Record<StatusOrcamento, { rotulo: string; dica?: string }> = {
   RECUSADO: { rotulo: 'Marcar como recusado' },
   CONCLUIDO: { rotulo: 'Concluir serviço', dica: 'Dá baixa das peças no estoque' },
 };
+
+const abas = [
+  { id: 'orcamento', rotulo: 'Orçamento' },
+  { id: 'relatorio', rotulo: 'Relatório técnico' },
+] as const;
 
 export function OrcamentoDocumento() {
   const { id } = useParams();
@@ -46,6 +51,11 @@ export function OrcamentoDocumento() {
       setTimeout(() => window.print(), 300);
     }
   }, [q.data, params, setParams]);
+
+  const aba = params.get('aba') === 'relatorio' ? 'relatorio' : 'orcamento';
+  // Depois de aberto, o relatório continua montado: trocar de aba não perde o texto ainda não salvo
+  const [relatorioAberto, setRelatorioAberto] = useState(aba === 'relatorio');
+  if (aba === 'relatorio' && !relatorioAberto) setRelatorioAberto(true);
 
   if (q.isLoading) return <Carregando />;
   if (!q.data) return <Vazio titulo="Orçamento não encontrado" acao={<Link to="/orcamentos" className="text-carbono underline">Voltar para a lista</Link>} />;
@@ -116,7 +126,28 @@ export function OrcamentoDocumento() {
         )}
       </div>
 
-      <Documento orcamento={o} />
+      <div className="no-print mx-auto mb-4 flex max-w-[860px] gap-1 border-b border-linha" role="tablist" aria-label="Documentos">
+        {abas.map((a) => (
+          <button
+            key={a.id}
+            type="button"
+            role="tab"
+            id={`aba-${a.id}`}
+            aria-selected={aba === a.id}
+            aria-controls={`painel-${a.id}`}
+            onClick={() => setParams(a.id === 'relatorio' ? { aba: 'relatorio' } : {}, { replace: true })}
+            className={cn('-mb-px border-b-2 px-4 py-2 text-[15px] font-medium', aba === a.id ? 'border-carbono text-carbono' : 'border-transparent text-suave hover:text-texto')}
+          >
+            {a.rotulo}
+          </button>
+        ))}
+      </div>
+      <div role="tabpanel" id="painel-orcamento" aria-labelledby="aba-orcamento" hidden={aba !== 'orcamento'}>
+        <Documento orcamento={o} />
+      </div>
+      <div role="tabpanel" id="painel-relatorio" aria-labelledby="aba-relatorio" hidden={aba !== 'relatorio'}>
+        {relatorioAberto && <Relatorio key={o.id} orcamento={o} />}
+      </div>
 
       <Confirmar
         aberto={confirmarExclusao}
@@ -142,39 +173,8 @@ export function OrcamentoDocumento() {
 function Documento({ orcamento: o }: { orcamento: Orcamento }) {
   const { empresa } = useAuth();
   return (
-    <article className="mx-auto max-w-[860px] rounded-lg bg-white p-6 shadow-[0_1px_2px_rgba(34,38,44,.08),0_12px_32px_-16px_rgba(34,38,44,.25)] sm:p-10 print:max-w-none print:p-0 print:shadow-none">
-      <header className="flex flex-wrap items-start justify-between gap-6 border-b-2 border-grafite pb-5">
-        <div className="flex items-start gap-4">
-          {empresa?.logo && <img src={urlArquivo(empresa.logo)} alt="" className="max-h-16 max-w-28 object-contain" />}
-          <div className="text-sm leading-snug">
-            <p className="text-lg font-semibold">{empresa?.nome}</p>
-            {empresa?.cpfCnpj && <p className="num">{formatarCpfCnpj(empresa.cpfCnpj)}</p>}
-            {empresa?.endereco && <p>{empresa.endereco}</p>}
-            <p className="flex flex-wrap gap-x-4">
-              {empresa?.telefone && <span>{empresa.telefone}</span>}
-              {empresa?.email && <span>{empresa.email}</span>}
-            </p>
-            {empresa?.responsavel && <p>Responsável: {empresa.responsavel}</p>}
-          </div>
-        </div>
-        <div className="text-right">
-          <p className="text-sm text-suave">Orçamento</p>
-          <p className="num text-3xl leading-none font-semibold text-carbono [font-stretch:90%]">nº {o.numero}</p>
-          <p className="num mt-2 text-sm">Emitido em {formatarData(o.data)}</p>
-          {o.validade && <p className="num text-sm">Válido até {formatarData(o.validade)}</p>}
-        </div>
-      </header>
-
-      <section className="border-b border-linha py-5 text-sm">
-        <h2 className="mb-1 font-semibold">Cliente</h2>
-        <p className="text-[15px]">{o.cliente.razaoSocial}</p>
-        <p className="num flex flex-wrap gap-x-4 text-suave">
-          <span>{formatarCpfCnpj(o.cliente.cpfCnpj)}</span>
-          {o.cliente.telefone && <span>{o.cliente.telefone}</span>}
-          {o.cliente.email && <span>{o.cliente.email}</span>}
-        </p>
-        {o.cliente.endereco && <p className="text-suave">{o.cliente.endereco}</p>}
-      </section>
+    <article className={estiloFolha}>
+      <TopoFolha orcamento={o} titulo="Orçamento" />
 
       <section className="py-5">
         <h2 className="mb-3 text-sm font-semibold">Serviços e peças</h2>

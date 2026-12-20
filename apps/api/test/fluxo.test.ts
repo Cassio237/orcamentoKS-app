@@ -8,7 +8,7 @@ import { criarApp } from '../src/app';
 import { pool } from '../src/db';
 import { aplicarMigracoes } from '../src/db/migrar';
 import { caixaDeSaida } from '../src/lib/email';
-import { criarCliente } from './ajuda';
+import { PNG, criarCliente, multipart } from './ajuda';
 
 let app: FastifyInstance;
 const sufixo = Date.now();
@@ -127,20 +127,6 @@ describe('autenticação e sessões', () => {
 });
 
 describe('logo', () => {
-  const PNG = Buffer.from(
-    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
-    'base64',
-  );
-  const multipart = (conteudo: Buffer, nome: string) => {
-    const limite = '----teste';
-    const corpo = Buffer.concat([
-      Buffer.from(`--${limite}\r\nContent-Disposition: form-data; name="arquivo"; filename="${nome}"\r\nContent-Type: image/png\r\n\r\n`),
-      conteudo,
-      Buffer.from(`\r\n--${limite}--\r\n`),
-    ]);
-    return { corpo, tipo: `multipart/form-data; boundary=${limite}` };
-  };
-
   it('envia, entrega com cache e recusa arquivo que não é imagem', async () => {
     const c = await cadastrar('logo');
     const enviar = async (dados: Buffer) => {

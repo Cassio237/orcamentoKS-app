@@ -28,12 +28,13 @@ import { CampoData } from '@/components/CampoData';
 import { Tela } from '@/components/Tela';
 
 interface PecaForm { nome: string; itemEstoqueId: string | null; valorUnitario: string; quantidade: string }
-interface ItemForm { tipo: string; descricao: string; valorUnitario: string; quantidade: string; pecas: PecaForm[] }
+interface ItemForm { servicoId: string | null; tipo: string; descricao: string; valorUnitario: string; quantidade: string; pecas: PecaForm[] }
 interface Form {
   data: string;
   validade: string;
   clienteId: string | null;
   cliente: { cpfCnpj: string; razaoSocial: string; endereco: string; telefone: string; email: string };
+  codigoCliente: string;
   salvarCliente: boolean;
   itens: ItemForm[];
   descontoValor: string;
@@ -42,7 +43,7 @@ interface Form {
   observacoes: string;
 }
 
-const itemVazio = (): ItemForm => ({ tipo: '', descricao: '', valorUnitario: '', quantidade: '1', pecas: [] });
+const itemVazio = (): ItemForm => ({ servicoId: null, tipo: '', descricao: '', valorUnitario: '', quantidade: '1', pecas: [] });
 const pecaVazia = (): PecaForm => ({ nome: '', itemEstoqueId: null, valorUnitario: '', quantidade: '1' });
 
 const paraForm = (o: Orcamento): Form => ({
@@ -50,8 +51,10 @@ const paraForm = (o: Orcamento): Form => ({
   validade: o.validade ?? '',
   clienteId: o.clienteId,
   cliente: { ...o.cliente, cpfCnpj: formatarCpfCnpj(o.cliente.cpfCnpj) },
+  codigoCliente: o.codigoCliente,
   salvarCliente: false,
   itens: o.itens.map((i) => ({
+    servicoId: i.servicoId,
     tipo: i.tipo,
     descricao: i.descricao,
     valorUnitario: numeroParaCampo(i.valorUnitario),
@@ -98,6 +101,7 @@ export default function EditorOrcamento() {
         validade: padrao.data?.validade ?? '',
         clienteId: null,
         cliente: { cpfCnpj: '', razaoSocial: '', endereco: '', telefone: '', email: '' },
+        codigoCliente: '',
         salvarCliente: true,
         itens: [itemVazio()],
         descontoValor: '',
@@ -222,6 +226,7 @@ function Formulario({ inicial, orcamento, numero }: { inicial: Form; orcamento?:
             render={({ field, fieldState }) => <Campo rotulo="Telefone" value={field.value} onChangeText={(v) => field.onChange(formatarTelefone(v))} erro={fieldState.error?.message} keyboardType="phone-pad" />}
           />
           {texto('cliente.email', 'E-mail', { keyboardType: 'email-address', autoCapitalize: 'none' })}
+          {texto('codigoCliente', 'Código do cliente (opcional)')}
           <VinculoCliente control={control} />
         </Secao>
 
@@ -282,6 +287,16 @@ function ItemServico({ form, indice, podeRemover, aoRemover }: { form: UseFormRe
     router.push('/selecionar-estoque');
   };
 
+  const escolherServico = () => {
+    selecao.aoEscolherServico((s) => {
+      form.setValue(`itens.${indice}.servicoId`, s.id, { shouldDirty: true });
+      form.setValue(`itens.${indice}.descricao`, s.nome, { shouldDirty: true });
+      form.setValue(`itens.${indice}.valorUnitario`, numeroParaCampo(s.precoBase), { shouldDirty: true });
+      form.clearErrors(`itens.${indice}`);
+    });
+    router.push('/selecionar-servico');
+  };
+
   const campoNum = (name: `itens.${number}.valorUnitario` | `itens.${number}.quantidade` | `itens.${number}.pecas.${number}.valorUnitario` | `itens.${number}.pecas.${number}.quantidade`, rotulo: string, erro?: string) => (
     <Controller
       control={control}
@@ -300,6 +315,13 @@ function ItemServico({ form, indice, podeRemover, aoRemover }: { form: UseFormRe
         </View>
       </View>
       <View style={{ padding: 12, gap: 12 }}>
+        <Botao titulo="Escolher do cadastro" icone="list" variante="secundario" pequeno style={{ alignSelf: 'flex-start' }} onPress={escolherServico} />
+        {!!item?.servicoId && (
+          <Pressable onPress={() => form.setValue(`itens.${indice}.servicoId`, null, { shouldDirty: true })} accessibilityRole="button" accessibilityLabel="Desvincular do cadastro de serviços" style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            <Feather name="link" size={12} color={cor.carbono} />
+            <Text style={{ color: cor.carbono, fontFamily: fonte.regular, fontSize: 12.5 }}>Do cadastro de serviços. Toque para desvincular.</Text>
+          </Pressable>
+        )}
         <Controller control={control} name={`itens.${indice}.tipo`} render={({ field }) => <Campo rotulo="Tipo" value={field.value} onChangeText={field.onChange} placeholder="Ex.: Manutenção" erro={erros?.tipo?.message} />} />
         <Controller control={control} name={`itens.${indice}.descricao`} render={({ field }) => <Campo rotulo="Descrição" value={field.value} onChangeText={field.onChange} multiline erro={erros?.descricao?.message} />} />
         <View style={{ flexDirection: 'row', gap: 10 }}>

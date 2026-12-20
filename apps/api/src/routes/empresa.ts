@@ -3,9 +3,9 @@ import { eq } from 'drizzle-orm';
 import { LOGO_MAX_BYTES, empresaSchema } from '@orcamentoks/shared';
 import { db } from '../db';
 import { empresas } from '../db/schema';
-import { AppError, naoEncontrado } from '../lib/erros';
+import { naoEncontrado } from '../lib/erros';
 import { empresaDto } from '../lib/serializar';
-import { armazenamento, detectarImagem, tipoMime } from '../lib/armazenamento';
+import { receberImagem, removerArquivos, salvarImagem } from '../lib/imagens';
 
 export async function rotasEmpresa(app: FastifyInstance) {
   app.addHook('preHandler', app.autenticar);
@@ -26,25 +26,18 @@ export async function rotasEmpresa(app: FastifyInstance) {
 
   /** Envio da logo (multipart, campo "arquivo"). PNG, JPG ou WEBP, até 1 MB. */
   app.put('/logo', { preHandler: app.exigirAdmin }, async (req) => {
-    const arquivo = await req.file({ limits: { fileSize: LOGO_MAX_BYTES, files: 1 } });
-    if (!arquivo) throw new AppError(400, 'Envie a imagem no campo "arquivo"');
-    const dados = await arquivo.toBuffer();
-    const ext = detectarImagem(dados);
-    if (!ext) throw new AppError(400, 'Use uma imagem PNG, JPG ou WEBP');
-
+    const imagem = await receberImagem(req, LOGO_MAX_BYTES);
     const empresa = await buscar(req.usuario.empresaId);
-    // Nome único a cada envio: o navegador pode guardar em cache para sempre
-    const chave = `empresas/${empresa.id}/logo-${crypto.randomUUID()}.${ext}`;
-    await armazenamento.salvar(chave, dados, tipoMime(ext));
+    const chave = await salvarImagem(empresa.id, 'logo', imagem);
     const [e] = await db.update(empresas).set({ logoChave: chave }).where(eq(empresas.id, empresa.id)).returning();
-    if (empresa.logoChave) await armazenamento.remover(empresa.logoChave).catch((err) => req.log.warn(err, 'Falha ao remover logo antiga'));
+    await removerArquivos(req.log, empresa.logoChave);
     return empresaDto(e!);
   });
 
   app.delete('/logo', { preHandler: app.exigirAdmin }, async (req) => {
     const empresa = await buscar(req.usuario.empresaId);
     const [e] = await db.update(empresas).set({ logoChave: null }).where(eq(empresas.id, empresa.id)).returning();
-    if (empresa.logoChave) await armazenamento.remover(empresa.logoChave).catch((err) => req.log.warn(err, 'Falha ao remover logo'));
+    await removerArquivos(req.log, empresa.logoChave);
     return empresaDto(e!);
   });
 }

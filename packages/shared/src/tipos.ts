@@ -60,11 +60,23 @@ export interface ItemEstoque {
   id: string;
   nome: string;
   codigo: string;
+  codigoExterno: string;
+  informacoes: string;
+  /** Caminho da foto relativo à URL da API, ou null. */
+  foto: string | null;
   unidade: string;
   precoUnitario: number;
   quantidadeEstoque: number;
   quantidadeReservada: number;
   quantidadeDisponivel: number;
+}
+
+export interface Servico {
+  id: string;
+  nome: string;
+  codigo: string;
+  codigoExterno: string;
+  precoBase: number;
 }
 
 export interface Peca {
@@ -78,6 +90,8 @@ export interface Peca {
 
 export interface ItemOrcamento {
   id: string;
+  /** Serviço do catálogo que originou o item, se houver. */
+  servicoId: string | null;
   tipo: string;
   descricao: string;
   valorUnitario: number;
@@ -101,6 +115,7 @@ export interface Orcamento extends OrcamentoResumo {
   validade: string | null;
   clienteId: string | null;
   cliente: { cpfCnpj: string; razaoSocial: string; endereco: string; telefone: string; email: string };
+  codigoCliente: string;
   itens: ItemOrcamento[];
   subtotal: number;
   desconto: number;
@@ -110,6 +125,20 @@ export interface Orcamento extends OrcamentoResumo {
   observacoes: string;
   criadoPor: string | null;
   criadoEm: string;
+}
+
+export interface RelatorioFoto {
+  id: string;
+  legenda: string;
+  /** Caminho relativo à URL da API. Exige login: precisa ser baixada com o token, não serve direto em <img>. */
+  arquivo: string;
+}
+
+export interface RelatorioTecnico {
+  descricao: string;
+  fotos: RelatorioFoto[];
+  /** null enquanto o relatório não foi criado. */
+  atualizadoEm: string | null;
 }
 
 export interface Pagina<T> {

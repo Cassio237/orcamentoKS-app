@@ -120,6 +120,7 @@ export default function OrcamentoDetalhe() {
             <T style={{ fontFamily: fonte.media }}>{o.cliente.razaoSocial}</T>
             <T v="pequeno">{[formatarCpfCnpj(o.cliente.cpfCnpj), o.cliente.telefone, o.cliente.email].filter(Boolean).join('   ')}</T>
             {!!o.cliente.endereco && <T v="pequeno">{o.cliente.endereco}</T>}
+            {!!o.codigoCliente && <T v="pequeno">Código: {o.codigoCliente}</T>}
           </View>
         </Secao>
 
@@ -180,6 +181,7 @@ export default function OrcamentoDetalhe() {
           </Secao>
         )}
 
+        <Botao titulo="Relatório técnico" icone="clipboard" variante="secundario" onPress={() => router.push({ pathname: '/orcamento/relatorio', params: { id: o.id } })} />
         <View style={{ flexDirection: 'row', gap: 8 }}>
           {!bloqueado && <Botao titulo="Editar" icone="edit-2" variante="secundario" style={{ flex: 1 }} onPress={() => router.push({ pathname: '/orcamento/editar', params: { id: o.id } })} />}
           <Botao

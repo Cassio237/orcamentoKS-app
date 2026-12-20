@@ -90,6 +90,7 @@ export function Campo({ rotulo, erro, dica, direita, containerStyle, style, ...p
         <TextInput
           accessibilityLabel={rotulo}
           placeholderTextColor="#8A929C"
+          {...p}
           style={[estilos.input, p.multiline && estilos.inputMulti, foco && estilos.inputFoco, !!erro && estilos.inputErro, p.editable === false && { backgroundColor: cor.fundo }, style]}
           onFocus={(e) => {
             setFoco(true);
@@ -99,7 +100,6 @@ export function Campo({ rotulo, erro, dica, direita, containerStyle, style, ...p
             setFoco(false);
             p.onBlur?.(e);
           }}
-          {...p}
         />
         {direita}
       </View>

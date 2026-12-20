@@ -56,7 +56,7 @@ const cabecalhosApp = { 'X-Cliente': 'app', 'X-Dispositivo': NOME_DISPOSITIVO };
 async function bruto(metodo: string, caminho: string, corpo?: unknown, comToken = true): Promise<Response> {
   const ehForm = corpo instanceof FormData;
   const controle = new AbortController();
-  const limite = setTimeout(() => controle.abort(), 20_000);
+  const limite = setTimeout(() => controle.abort(), ehForm ? 90_000 : 20_000) // fotos demoram mais no 4G;
   try {
     return await fetch(`${API_URL}${caminho}`, {
       method: metodo,
@@ -109,15 +109,28 @@ export function renovarSessao(): Promise<Sessao | null> {
   return renovando;
 }
 
-async function requisicao<T>(metodo: string, caminho: string, corpo?: unknown): Promise<T> {
+async function autenticada(metodo: string, caminho: string, corpo?: unknown): Promise<Response> {
   if (tokenAcesso && Date.now() > expiraEm - 30_000) await renovarSessao();
   let r = await bruto(metodo, caminho, corpo);
   if (r.status === 401 && tokenAcesso) {
     const s = await renovarSessao();
     if (s) r = await bruto(metodo, caminho, corpo);
   }
-  return lerResposta<T>(r);
+  return r;
 }
+
+const requisicao = async <T>(metodo: string, caminho: string, corpo?: unknown) => lerResposta<T>(await autenticada(metodo, caminho, corpo));
+
+/** Converte para "data:image/...;base64,...", que serve tanto em <Image> quanto no HTML do PDF. */
+export const paraDataUri = (blob: Blob) =>
+  new Promise<string>((ok, erro) => {
+    const r = new FileReader();
+    r.onload = () => ok(String(r.result));
+    r.onerror = () => erro(new Error('Não foi possível ler a imagem'));
+    r.readAsDataURL(blob);
+  });
+
+export interface ArquivoLocal { uri: string; nome: string; tipo: string }
 
 export const api = {
   get: <T>(c: string) => requisicao<T>('GET', c),
@@ -126,7 +139,7 @@ export const api = {
   patch: <T>(c: string, b: unknown) => requisicao<T>('PATCH', c, b),
   delete: (c: string) => requisicao<void>('DELETE', c),
   /** Envia um arquivo do aparelho (uri local) como multipart, campo "arquivo". */
-  enviarArquivo: <T>(c: string, arquivo: { uri: string; nome: string; tipo: string }) => {
+  enviarArquivo: <T>(c: string, arquivo: ArquivoLocal, metodo: 'PUT' | 'POST' = 'PUT') => {
     const f = new FormData();
     if (Platform.OS === 'web') {
       // No navegador, a uri é um blob: precisa virar arquivo de verdade
@@ -134,11 +147,16 @@ export const api = {
         .then((r) => r.blob())
         .then((b) => {
           f.append('arquivo', b, arquivo.nome);
-          return requisicao<T>('PUT', c, f);
+          return requisicao<T>(metodo, c, f);
         });
     }
     f.append('arquivo', { uri: arquivo.uri, name: arquivo.nome, type: arquivo.tipo } as unknown as Blob);
-    return requisicao<T>('PUT', c, f);
+    return requisicao<T>(metodo, c, f);
+  },
+  /** Baixa uma imagem que exige login. */
+  baixarImagem: async (c: string): Promise<string> => {
+    const r = await autenticada('GET', c);
+    return r.ok ? paraDataUri(await r.blob()) : lerResposta<never>(r);
   },
 };
 

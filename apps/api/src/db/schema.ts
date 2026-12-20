@@ -89,14 +89,41 @@ export const itensEstoque = pgTable(
     empresaId: uuid('empresa_id').notNull().references(() => empresas.id, { onDelete: 'cascade' }),
     nome: text('nome').notNull(),
     codigo: text('codigo').notNull().default(''),
+    codigoExterno: text('codigo_externo').notNull().default(''),
     unidade: text('unidade').notNull().default('UN'),
+    informacoes: text('informacoes').notNull().default(''),
+    /** Chave do arquivo da foto no armazenamento (disco ou S3). */
+    fotoChave: text('foto_chave'),
     precoUnitario: dinheiro('preco_unitario').notNull().default(0),
     quantidadeEstoque: qtd('quantidade_estoque').notNull().default(0),
     quantidadeReservada: qtd('quantidade_reservada').notNull().default(0),
     criadoEm: criadoEm(),
     atualizadoEm: atualizadoEm(),
   },
-  (t) => [index('estoque_empresa_nome_idx').on(t.empresaId, t.nome)],
+  (t) => [
+    // Código único por empresa; itens sem código podem se repetir
+    uniqueIndex('estoque_empresa_codigo_uq').on(t.empresaId, t.codigo).where(sql`${t.codigo} <> ''`),
+    index('estoque_empresa_nome_idx').on(t.empresaId, t.nome),
+  ],
+);
+
+/** Catálogo de serviços da empresa (sem controle de quantidade). */
+export const servicoEstoque = pgTable(
+  'servico_estoque',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    empresaId: uuid('empresa_id').notNull().references(() => empresas.id, { onDelete: 'cascade' }),
+    nome: text('nome').notNull(),
+    codigo: text('codigo').notNull().default(''),
+    codigoExterno: text('codigo_externo').notNull().default(''),
+    precoBase: dinheiro('preco_base').notNull().default(0),
+    criadoEm: criadoEm(),
+    atualizadoEm: atualizadoEm(),
+  },
+  (t) => [
+    uniqueIndex('servico_empresa_codigo_uq').on(t.empresaId, t.codigo).where(sql`${t.codigo} <> ''`),
+    index('servico_empresa_nome_idx').on(t.empresaId, t.nome),
+  ],
 );
 
 export const orcamentos = pgTable(
@@ -115,6 +142,7 @@ export const orcamentos = pgTable(
     clienteEndereco: text('cliente_endereco').notNull().default(''),
     clienteTelefone: text('cliente_telefone').notNull().default(''),
     clienteEmail: text('cliente_email').notNull().default(''),
+    codigoCliente: text('codigo_cliente').notNull().default(''),
     descontoValor: dinheiro('desconto_valor').notNull().default(0),
     descontoTipo: descontoTipoEnum('desconto_tipo').notNull().default('PERCENTUAL'),
     subtotal: dinheiro('subtotal').notNull().default(0),
@@ -138,6 +166,8 @@ export const orcamentoItens = pgTable(
     id: uuid('id').primaryKey().defaultRandom(),
     orcamentoId: uuid('orcamento_id').notNull().references(() => orcamentos.id, { onDelete: 'cascade' }),
     ordem: integer('ordem').notNull(),
+    /** Serviço do catálogo que originou o item (opcional). Descrição e preço são copiados, não lidos do catálogo. */
+    servicoId: uuid('servico_id').references(() => servicoEstoque.id, { onDelete: 'set null' }),
     tipo: text('tipo').notNull().default(''),
     descricao: text('descricao').notNull(),
     valorUnitario: dinheiro('valor_unitario').notNull(),
@@ -160,6 +190,32 @@ export const orcamentoPecas = pgTable(
     valorTotal: dinheiro('valor_total').notNull(),
   },
   (t) => [index('orcamento_pecas_item_idx').on(t.itemId)],
+);
+
+/** Relatório técnico do orçamento (no máximo um por orçamento). */
+export const relatoriosTecnicos = pgTable(
+  'relatorios_tecnicos',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orcamentoId: uuid('orcamento_id').notNull().references(() => orcamentos.id, { onDelete: 'cascade' }),
+    descricao: text('descricao').notNull().default(''),
+    criadoEm: criadoEm(),
+    atualizadoEm: atualizadoEm(),
+  },
+  (t) => [uniqueIndex('relatorios_orcamento_uq').on(t.orcamentoId)], // 1 por orçamento
+);
+
+export const relatorioFotos = pgTable(
+  'relatorio_fotos',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    relatorioId: uuid('relatorio_id').notNull().references(() => relatoriosTecnicos.id, { onDelete: 'cascade' }),
+    chave: text('chave').notNull(),
+    legenda: text('legenda').notNull().default(''),
+    ordem: integer('ordem').notNull().default(0),
+    criadoEm: criadoEm(),
+  },
+  (t) => [index('relatorio_fotos_relatorio_idx').on(t.relatorioId)],
 );
 
 /** Histórico de tudo que mexe no estoque (auditoria). */
@@ -226,7 +282,15 @@ export const usuariosRelations = relations(usuarios, ({ one }) => ({
 }));
 export const orcamentosRelations = relations(orcamentos, ({ many, one }) => ({
   itens: many(orcamentoItens),
+  relatorio: one(relatoriosTecnicos),
   criadoPor: one(usuarios, { fields: [orcamentos.criadoPorId], references: [usuarios.id] }),
+}));
+export const relatoriosTecnicosRelations = relations(relatoriosTecnicos, ({ many, one }) => ({
+  orcamento: one(orcamentos, { fields: [relatoriosTecnicos.orcamentoId], references: [orcamentos.id] }),
+  fotos: many(relatorioFotos),
+}));
+export const relatorioFotosRelations = relations(relatorioFotos, ({ one }) => ({
+  relatorio: one(relatoriosTecnicos, { fields: [relatorioFotos.relatorioId], references: [relatoriosTecnicos.id] }),
 }));
 export const orcamentoItensRelations = relations(orcamentoItens, ({ many, one }) => ({
   orcamento: one(orcamentos, { fields: [orcamentoItens.orcamentoId], references: [orcamentos.id] }),

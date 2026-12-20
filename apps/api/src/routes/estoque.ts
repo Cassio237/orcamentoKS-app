@@ -1,9 +1,10 @@
 import type { FastifyInstance } from 'fastify';
 import { and, asc, count, desc, eq, ilike, or, sql, type SQL } from 'drizzle-orm';
-import { ajusteEstoqueSchema, itemEstoqueSchema, listaQuerySchema } from '@orcamentoks/shared';
+import { FOTO_MAX_BYTES, ajusteEstoqueSchema, itemEstoqueSchema, listaQuerySchema } from '@orcamentoks/shared';
 import { db } from '../db';
 import { itensEstoque, movimentacoesEstoque, orcamentos } from '../db/schema';
 import { AppError, conflito, naoEncontrado } from '../lib/erros';
+import { receberImagem, removerArquivos, salvarImagem } from '../lib/imagens';
 import { itemEstoqueDto } from '../lib/serializar';
 import { escaparLike } from '../lib/util';
 
@@ -22,7 +23,7 @@ export async function rotasEstoque(app: FastifyInstance) {
     const filtros: SQL[] = [eq(itensEstoque.empresaId, req.usuario.empresaId)];
     if (q.busca) {
       const termo = `%${escaparLike(q.busca)}%`;
-      filtros.push(or(ilike(itensEstoque.nome, termo), ilike(itensEstoque.codigo, termo))!);
+      filtros.push(or(ilike(itensEstoque.nome, termo), ilike(itensEstoque.codigo, termo), ilike(itensEstoque.codigoExterno, termo))!);
     }
     const where = and(...filtros);
     const [dados, total] = await Promise.all([
@@ -59,6 +60,27 @@ export async function rotasEstoque(app: FastifyInstance) {
     const [i] = await db.update(itensEstoque).set(dados).where(doTenant(req.params.id, req.usuario.empresaId)).returning();
     if (!i) throw naoEncontrado('Item de estoque');
     return itemEstoqueDto(i);
+  });
+
+  /** Envio da foto (multipart, campo "arquivo"). PNG, JPG ou WEBP, até 5 MB. */
+  app.put<{ Params: { id: string } }>('/:id/foto', async (req) => {
+    const { empresaId } = req.usuario;
+    const atual = await buscarItem(req.params.id, empresaId);
+    const chave = await salvarImagem(empresaId, 'produto', await receberImagem(req, FOTO_MAX_BYTES));
+    const [i] = await db.update(itensEstoque).set({ fotoChave: chave }).where(doTenant(atual.id, empresaId)).returning();
+    if (!i) {
+      await removerArquivos(req.log, chave);
+      throw naoEncontrado('Item de estoque');
+    }
+    await removerArquivos(req.log, atual.fotoChave);
+    return itemEstoqueDto(i);
+  });
+
+  app.delete<{ Params: { id: string } }>('/:id/foto', async (req, reply) => {
+    const atual = await buscarItem(req.params.id, req.usuario.empresaId);
+    await db.update(itensEstoque).set({ fotoChave: null }).where(eq(itensEstoque.id, atual.id));
+    await removerArquivos(req.log, atual.fotoChave);
+    return reply.status(204).send();
   });
 
   app.post<{ Params: { id: string } }>('/:id/ajuste', async (req) => {
@@ -104,6 +126,7 @@ export async function rotasEstoque(app: FastifyInstance) {
     const i = await buscarItem(req.params.id, req.usuario.empresaId);
     if (i.quantidadeReservada > 0) throw conflito('Este item tem quantidade reservada em orçamentos aprovados');
     await db.delete(itensEstoque).where(eq(itensEstoque.id, i.id));
+    await removerArquivos(req.log, i.fotoChave);
     return reply.status(204).send();
   });
 }

@@ -25,6 +25,7 @@ export default function AbasLayout() {
       <Tabs.Screen name="index" options={{ title: 'Orçamentos', tabBarIcon: icone('file-text') }} />
       <Tabs.Screen name="clientes" options={{ title: 'Clientes', tabBarIcon: icone('users') }} />
       <Tabs.Screen name="estoque" options={{ title: 'Estoque', tabBarIcon: icone('package') }} />
+      <Tabs.Screen name="servicos" options={{ title: 'Serviços', tabBarIcon: icone('tool') }} />
       <Tabs.Screen name="mais" options={{ title: 'Mais', tabBarIcon: icone('menu') }} />
     </Tabs>
   );

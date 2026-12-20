@@ -82,10 +82,17 @@ export const clienteSchema = z.object({
   email: emailOpcional,
 });
 
+// ---------- Fotos ----------
+export const FOTO_MAX_BYTES = 5 * 1024 * 1024;
+export const RELATORIO_MAX_FOTOS = 30;
+
 // ---------- Estoque ----------
+// Campos .optional(): se o cliente não enviar (ex.: versão antiga do app), o valor salvo é mantido.
 export const itemEstoqueSchema = z.object({
   nome: obrigatorio(160),
   codigo: texto(60),
+  codigoExterno: texto(60).optional(),
+  informacoes: texto(2000).optional(),
   unidade: obrigatorio(10).default('UN'),
   precoUnitario: dinheiro,
   quantidadeEstoque: quantidade,
@@ -94,6 +101,14 @@ export const itemEstoqueSchema = z.object({
 export const ajusteEstoqueSchema = z.object({
   delta: z.coerce.number().refine((v) => v !== 0, 'Informe um valor diferente de zero'),
   motivo: texto(200),
+});
+
+// ---------- Serviços (catálogo) ----------
+export const servicoSchema = z.object({
+  nome: obrigatorio(160),
+  codigo: texto(60),
+  codigoExterno: texto(60),
+  precoBase: dinheiro,
 });
 
 // ---------- Orçamentos ----------
@@ -105,6 +120,7 @@ export const pecaSchema = z.object({
 });
 
 export const itemOrcamentoSchema = z.object({
+  servicoId: z.string().nullable().optional(),
   tipo: texto(60),
   descricao: obrigatorio(2000, 'Descreva o serviço'),
   valorUnitario: dinheiro,
@@ -123,6 +139,7 @@ export const orcamentoSchema = z.object({
     telefone: texto(30),
     email: emailOpcional.optional().default(''),
   }),
+  codigoCliente: texto(60).optional(),
   salvarCliente: z.boolean().optional().default(false),
   itens: z.array(itemOrcamentoSchema).min(1, 'Adicione pelo menos um item').max(200),
   descontoValor: dinheiro,
@@ -132,6 +149,11 @@ export const orcamentoSchema = z.object({
 });
 
 export const statusSchema = z.object({ status: z.enum(STATUS_ORCAMENTO) });
+
+// ---------- Relatório técnico ----------
+export const relatorioSchema = z.object({ descricao: texto(20_000) });
+export const relatorioFotoSchema = z.object({ legenda: texto(300) });
+export const relatorioOrdemSchema = z.object({ ids: z.array(z.string()).max(RELATORIO_MAX_FOTOS) });
 
 export const listaQuerySchema = z.object({
   busca: z.string().trim().max(100).optional().default(''),
@@ -148,6 +170,7 @@ export type CadastroInput = z.input<typeof cadastroSchema>;
 export type EmpresaInput = z.input<typeof empresaSchema>;
 export type ClienteInput = z.input<typeof clienteSchema>;
 export type ItemEstoqueInput = z.input<typeof itemEstoqueSchema>;
+export type ServicoInput = z.input<typeof servicoSchema>;
 export type OrcamentoInput = z.input<typeof orcamentoSchema>;
 export type UsuarioCriarInput = z.input<typeof usuarioCriarSchema>;
 export type UsuarioAtualizarInput = z.input<typeof usuarioAtualizarSchema>;

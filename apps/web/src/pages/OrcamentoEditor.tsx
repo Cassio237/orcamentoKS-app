@@ -4,7 +4,7 @@ import { useFieldArray, useForm, useWatch, type Control, type Resolver, type Use
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Link2Off, PackageSearch, Plus, Trash2, UserRoundSearch } from 'lucide-react';
+import { Link2Off, ListChecks, PackageSearch, Plus, Trash2, UserRoundSearch } from 'lucide-react';
 import type { z } from 'zod';
 import {
   STATUS_BLOQUEADOS,
@@ -26,17 +26,18 @@ import { Botao } from '@/components/ui/botao';
 import { Campo, Input, Textarea } from '@/components/ui/campos';
 import { Carregando, SeloStatus, Vazio } from '@/components/ui/diversos';
 import { Canhoto } from '@/components/orcamento/Canhoto';
-import { SeletorCliente, SeletorEstoque } from '@/components/orcamento/Seletores';
+import { SeletorCliente, SeletorEstoque, SeletorServico } from '@/components/orcamento/Seletores';
 
 type Saida = z.output<typeof orcamentoSchema>;
 type NumeroCampo = number | string;
 interface PecaForm { nome: string; itemEstoqueId: string | null; valorUnitario: NumeroCampo; quantidade: NumeroCampo }
-interface ItemForm { tipo: string; descricao: string; valorUnitario: NumeroCampo; quantidade: NumeroCampo; pecas: PecaForm[] }
+interface ItemForm { servicoId: string | null; tipo: string; descricao: string; valorUnitario: NumeroCampo; quantidade: NumeroCampo; pecas: PecaForm[] }
 interface FormOrcamento {
   data: string;
   validade: string;
   clienteId: string | null;
   cliente: { cpfCnpj: string; razaoSocial: string; endereco: string; telefone: string; email: string };
+  codigoCliente: string;
   salvarCliente: boolean;
   itens: ItemForm[];
   descontoValor: NumeroCampo;
@@ -45,7 +46,7 @@ interface FormOrcamento {
   observacoes: string;
 }
 
-const itemVazio = (): ItemForm => ({ tipo: '', descricao: '', valorUnitario: '', quantidade: 1, pecas: [] });
+const itemVazio = (): ItemForm => ({ servicoId: null, tipo: '', descricao: '', valorUnitario: '', quantidade: 1, pecas: [] });
 const pecaVazia = (): PecaForm => ({ nome: '', itemEstoqueId: null, valorUnitario: '', quantidade: 1 });
 const n = (v: NumeroCampo) => Number(String(v).replace(',', '.')) || 0;
 
@@ -54,8 +55,10 @@ const paraForm = (o: Orcamento): FormOrcamento => ({
   validade: o.validade ?? '',
   clienteId: o.clienteId,
   cliente: { ...o.cliente, cpfCnpj: formatarCpfCnpj(o.cliente.cpfCnpj) },
+  codigoCliente: o.codigoCliente,
   salvarCliente: false,
   itens: o.itens.map((i) => ({
+    servicoId: i.servicoId,
     tipo: i.tipo,
     descricao: i.descricao,
     valorUnitario: i.valorUnitario,
@@ -94,6 +97,7 @@ export function OrcamentoEditor() {
         validade: padrao.data?.validade ?? '',
         clienteId: null,
         cliente: { cpfCnpj: '', razaoSocial: '', endereco: '', telefone: '', email: '' },
+        codigoCliente: '',
         salvarCliente: true,
         itens: [itemVazio()],
         descontoValor: 0,
@@ -248,8 +252,11 @@ function FormularioOrcamento({ inicial, orcamento, numeroPrevisto }: { inicial: 
                   <Input {...p} type="tel" {...register('cliente.telefone', { onChange: (ev) => setValue('cliente.telefone', formatarTelefone(ev.target.value)) })} />
                 )}
               </Campo>
-              <Campo rotulo="E-mail" erro={e.cliente?.email?.message} className="sm:col-span-4">
+              <Campo rotulo="E-mail" erro={e.cliente?.email?.message} className="sm:col-span-2">
                 {(p) => <Input {...p} type="email" {...register('cliente.email')} />}
+              </Campo>
+              <Campo rotulo="Código do cliente" erro={e.codigoCliente?.message} className="sm:col-span-2">
+                {(p) => <Input {...p} {...register('codigoCliente')} />}
               </Campo>
             </div>
             <ClienteVinculo control={control} register={register} />
@@ -377,6 +384,7 @@ function ItemServico({ form, indice, podeRemover, aoRemover }: { form: UseFormRe
   const erros = formState.errors.itens?.[indice];
   const pecas = useFieldArray({ control, name: `itens.${indice}.pecas` });
   const [seletor, setSeletor] = useState<number | null>(null);
+  const [seletorServico, setSeletorServico] = useState(false);
   const item = useWatch({ control, name: `itens.${indice}` });
   const totalServico = totalLinha({ valorUnitario: n(item?.valorUnitario ?? 0), quantidade: n(item?.quantidade ?? 0) });
   const total = totalItem({
@@ -388,7 +396,22 @@ function ItemServico({ form, indice, podeRemover, aoRemover }: { form: UseFormRe
   return (
     <li className="rounded-md border border-linha">
       <div className="flex items-center justify-between gap-2 border-b border-linha bg-fundo/50 px-4 py-2">
-        <span className="text-sm font-medium text-suave">Serviço {indice + 1}</span>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="text-sm font-medium text-suave">Serviço {indice + 1}</span>
+          <button type="button" onClick={() => setSeletorServico(true)} className="inline-flex items-center gap-1 rounded text-[13px] font-medium text-carbono hover:underline">
+            <ListChecks className="size-3.5" aria-hidden /> Escolher do cadastro
+          </button>
+          {item?.servicoId && (
+            <button
+              type="button"
+              className="inline-flex items-center gap-1 text-[12px] text-suave hover:underline"
+              onClick={() => setValue(`itens.${indice}.servicoId`, null, { shouldDirty: true })}
+              title="Desvincular do cadastro"
+            >
+              Vinculado ao cadastro <Link2Off className="size-3" aria-hidden />
+            </button>
+          )}
+        </div>
         <div className="flex items-center gap-3">
           <span className="num text-sm">
             <span className="text-suave">Total do serviço </span>
@@ -471,6 +494,15 @@ function ItemServico({ form, indice, podeRemover, aoRemover }: { form: UseFormRe
         </button>
       </div>
 
+      <SeletorServico
+        aberto={seletorServico}
+        aoMudar={setSeletorServico}
+        aoEscolher={(s) => {
+          setValue(`itens.${indice}.servicoId`, s.id, { shouldDirty: true });
+          setValue(`itens.${indice}.descricao`, s.nome, { shouldDirty: true, shouldValidate: true });
+          setValue(`itens.${indice}.valorUnitario`, s.precoBase, { shouldDirty: true, shouldValidate: true });
+        }}
+      />
       <SeletorEstoque
         aberto={seletor !== null}
         aoMudar={(a) => !a && setSeletor(null)}
