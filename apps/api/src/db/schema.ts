@@ -1,6 +1,7 @@
 import { relations, sql } from 'drizzle-orm';
 import {
   boolean,
+  check,
   date,
   index,
   integer,
@@ -41,7 +42,15 @@ export const empresas = pgTable('empresas', {
   logoChave: text('logo_chave'),
   validadePadraoDias: integer('validade_padrao_dias').notNull().default(15),
   observacoesPadrao: text('observacoes_padrao').notNull().default(''),
+  /** Aprovar orçamentos com mais peças do que o disponível; o estoque pode ficar negativo. */
+  permitirSemEstoque: boolean('permitir_sem_estoque').notNull().default(true),
+  /** Cores do documento (tela e PDF): número e total; informações adicionais. O padrão repete CORES_PADRAO do shared. */
+  corDestaque: text('cor_destaque').notNull().default('#2340a0'),
+  corAdicionais: text('cor_adicionais').notNull().default('#b3261e'),
   proximoNumero: integer('proximo_numero').notNull().default(1000),
+  /** Contadores dos códigos internos gerados automaticamente (PC-0001, SV-0001). */
+  proximoCodigoPeca: integer('proximo_codigo_peca').notNull().default(1),
+  proximoCodigoServico: integer('proximo_codigo_servico').notNull().default(1),
   criadoEm: criadoEm(),
   atualizadoEm: atualizadoEm(),
 });
@@ -88,7 +97,8 @@ export const itensEstoque = pgTable(
     id: uuid('id').primaryKey().defaultRandom(),
     empresaId: uuid('empresa_id').notNull().references(() => empresas.id, { onDelete: 'cascade' }),
     nome: text('nome').notNull(),
-    codigo: text('codigo').notNull().default(''),
+    /** Código interno, obrigatório: digitado ou gerado pela API (lib/codigos.ts). */
+    codigo: text('codigo').notNull(),
     codigoExterno: text('codigo_externo').notNull().default(''),
     unidade: text('unidade').notNull().default('UN'),
     informacoes: text('informacoes').notNull().default(''),
@@ -101,8 +111,8 @@ export const itensEstoque = pgTable(
     atualizadoEm: atualizadoEm(),
   },
   (t) => [
-    // Código único por empresa; itens sem código podem se repetir
-    uniqueIndex('estoque_empresa_codigo_uq').on(t.empresaId, t.codigo).where(sql`${t.codigo} <> ''`),
+    uniqueIndex('estoque_empresa_codigo_uq').on(t.empresaId, t.codigo),
+    check('estoque_codigo_preenchido', sql`${t.codigo} <> ''`),
     index('estoque_empresa_nome_idx').on(t.empresaId, t.nome),
   ],
 );
@@ -114,14 +124,16 @@ export const servicoEstoque = pgTable(
     id: uuid('id').primaryKey().defaultRandom(),
     empresaId: uuid('empresa_id').notNull().references(() => empresas.id, { onDelete: 'cascade' }),
     nome: text('nome').notNull(),
-    codigo: text('codigo').notNull().default(''),
+    /** Código interno, obrigatório: digitado ou gerado pela API (lib/codigos.ts). */
+    codigo: text('codigo').notNull(),
     codigoExterno: text('codigo_externo').notNull().default(''),
     precoBase: dinheiro('preco_base').notNull().default(0),
     criadoEm: criadoEm(),
     atualizadoEm: atualizadoEm(),
   },
   (t) => [
-    uniqueIndex('servico_empresa_codigo_uq').on(t.empresaId, t.codigo).where(sql`${t.codigo} <> ''`),
+    uniqueIndex('servico_empresa_codigo_uq').on(t.empresaId, t.codigo),
+    check('servico_codigo_preenchido', sql`${t.codigo} <> ''`),
     index('servico_empresa_nome_idx').on(t.empresaId, t.nome),
   ],
 );
@@ -168,7 +180,9 @@ export const orcamentoItens = pgTable(
     ordem: integer('ordem').notNull(),
     /** Serviço do catálogo que originou o item (opcional). Descrição e preço são copiados, não lidos do catálogo. */
     servicoId: uuid('servico_id').references(() => servicoEstoque.id, { onDelete: 'set null' }),
-    tipo: text('tipo').notNull().default(''),
+    // Códigos copiados do catálogo ao salvar; vazios se o serviço foi digitado à mão
+    codigo: text('codigo').notNull().default(''),
+    codigoExterno: text('codigo_externo').notNull().default(''),
     descricao: text('descricao').notNull(),
     valorUnitario: dinheiro('valor_unitario').notNull(),
     quantidade: qtd('quantidade').notNull(),
@@ -185,6 +199,8 @@ export const orcamentoPecas = pgTable(
     ordem: integer('ordem').notNull(),
     nome: text('nome').notNull(),
     itemEstoqueId: uuid('item_estoque_id').references(() => itensEstoque.id, { onDelete: 'set null' }),
+    codigo: text('codigo').notNull().default(''),
+    codigoExterno: text('codigo_externo').notNull().default(''),
     valorUnitario: dinheiro('valor_unitario').notNull(),
     quantidade: qtd('quantidade').notNull(),
     valorTotal: dinheiro('valor_total').notNull(),

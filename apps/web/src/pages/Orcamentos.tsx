@@ -48,7 +48,7 @@ export function Orcamentos() {
       ) : (
         <>
           {/* Filtro por status, com quantidade e valor de cada etapa */}
-          <div className="mb-4 flex gap-1 overflow-x-auto rounded-lg border border-linha bg-white p-1" role="tablist" aria-label="Filtrar por status">
+          <div className="mb-4 flex gap-1 overflow-x-auto rounded-lg border border-linha bg-superficie p-1" role="tablist" aria-label="Filtrar por status">
             {[undefined, ...STATUS_ORCAMENTO].map((s) => {
               const ativo = status === s;
               const dados = s ? resumo.data?.porStatus[s] : { quantidade: totalGeral, total: 0 };
@@ -65,10 +65,10 @@ export function Orcamentos() {
                 >
                   <span className="flex items-baseline justify-between gap-2 text-sm font-medium">
                     {s ? STATUS_LABEL[s] : 'Todos'}
-                    <span className={cn('num text-[13px]', ativo ? 'text-white/70' : 'text-suave')}>{dados?.quantidade ?? 0}</span>
+                    <span className={cn('num text-pequeno', ativo ? 'text-white/70' : 'text-suave')}>{dados?.quantidade ?? 0}</span>
                   </span>
                   {s && (
-                    <span className={cn('num block text-[13px]', ativo ? 'text-white/70' : 'text-suave')}>
+                    <span className={cn('num block text-pequeno', ativo ? 'text-white/70' : 'text-suave')}>
                       {formatarMoeda(dados?.total ?? 0)}
                     </span>
                   )}
@@ -113,7 +113,7 @@ export function Orcamentos() {
                       </td>
                       <td>
                         <span className="block font-medium">{o.clienteRazaoSocial}</span>
-                        <span className="num text-[13px] text-suave">{formatarCpfCnpj(o.clienteCpfCnpj)}</span>
+                        <span className="num text-pequeno text-suave">{formatarCpfCnpj(o.clienteCpfCnpj)}</span>
                       </td>
                       <td className="num">{formatarData(o.data)}</td>
                       <td>

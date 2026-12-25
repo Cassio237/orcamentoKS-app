@@ -54,6 +54,7 @@ export async function criarApp() {
         styleSrc: ["'self'", "'unsafe-inline'"],
         scriptSrc: ["'self'"],
         connectSrc: ["'self'"],
+        frameSrc: ["'self'", 'blob:'], // PDF aberto pelo botão "Imprimir"
       },
     },
     crossOriginResourcePolicy: { policy: 'cross-origin' },

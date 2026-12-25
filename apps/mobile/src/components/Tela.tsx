@@ -29,7 +29,7 @@ export function Tela({
         {children}
       </ScrollView>
       {rodape && (
-        <View style={{ backgroundColor: cor.branco, borderTopWidth: 1, borderTopColor: cor.linha, paddingHorizontal: 16, paddingTop: 12, paddingBottom: bottom + 12 }}>{rodape}</View>
+        <View style={{ backgroundColor: cor.superficie, borderTopWidth: 1, borderTopColor: cor.linha, paddingHorizontal: 16, paddingTop: 12, paddingBottom: bottom + 12 }}>{rodape}</View>
       )}
     </KeyboardAvoidingView>
   );

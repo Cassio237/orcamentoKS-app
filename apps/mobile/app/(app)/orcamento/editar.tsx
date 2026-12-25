@@ -18,17 +18,18 @@ import {
 } from '@orcamentoks/shared';
 import { api } from '@/lib/api';
 import { avisar } from '@/lib/avisos';
-import { useNovoOrcamentoPadrao, useOrcamento } from '@/lib/consultas';
+import { useAuth } from '@/lib/auth';
+import { useNovoOrcamentoPadrao, useOrcamento, useProdutoDaPeca } from '@/lib/consultas';
 import { aplicarErrosApi } from '@/lib/formulario';
 import { selecao } from '@/lib/selecao';
-import { hojeIso, numeroParaCampo, paraNumero } from '@/lib/utils';
-import { cor, fonte } from '@/lib/tema';
+import { formatarQtd, hojeIso, numeroParaCampo, paraNumero } from '@/lib/utils';
+import { cor, fonte, criarEstilos } from '@/lib/tema';
 import { Botao, BotaoIcone, Caixa, Campo, Carregando, Secao, Segmentos, T, Vazio } from '@/components/ui';
 import { CampoData } from '@/components/CampoData';
 import { Tela } from '@/components/Tela';
 
-interface PecaForm { nome: string; itemEstoqueId: string | null; valorUnitario: string; quantidade: string }
-interface ItemForm { servicoId: string | null; tipo: string; descricao: string; valorUnitario: string; quantidade: string; pecas: PecaForm[] }
+interface PecaForm { nome: string; itemEstoqueId: string | null; codigo: string; codigoExterno: string; valorUnitario: string; quantidade: string }
+interface ItemForm { servicoId: string | null; codigo: string; codigoExterno: string; descricao: string; valorUnitario: string; quantidade: string; pecas: PecaForm[] }
 interface Form {
   data: string;
   validade: string;
@@ -43,8 +44,8 @@ interface Form {
   observacoes: string;
 }
 
-const itemVazio = (): ItemForm => ({ servicoId: null, tipo: '', descricao: '', valorUnitario: '', quantidade: '1', pecas: [] });
-const pecaVazia = (): PecaForm => ({ nome: '', itemEstoqueId: null, valorUnitario: '', quantidade: '1' });
+const itemVazio = (): ItemForm => ({ servicoId: null, codigo: '', codigoExterno: '', descricao: '', valorUnitario: '', quantidade: '1', pecas: [] });
+const pecaVazia = (): PecaForm => ({ nome: '', itemEstoqueId: null, codigo: '', codigoExterno: '', valorUnitario: '', quantidade: '1' });
 
 const paraForm = (o: Orcamento): Form => ({
   data: o.data,
@@ -55,11 +56,12 @@ const paraForm = (o: Orcamento): Form => ({
   salvarCliente: false,
   itens: o.itens.map((i) => ({
     servicoId: i.servicoId,
-    tipo: i.tipo,
+    codigo: i.codigo,
+    codigoExterno: i.codigoExterno,
     descricao: i.descricao,
     valorUnitario: numeroParaCampo(i.valorUnitario),
     quantidade: numeroParaCampo(i.quantidade),
-    pecas: i.pecas.map((p) => ({ nome: p.nome, itemEstoqueId: p.itemEstoqueId, valorUnitario: numeroParaCampo(p.valorUnitario), quantidade: numeroParaCampo(p.quantidade) })),
+    pecas: i.pecas.map((p) => ({ nome: p.nome, itemEstoqueId: p.itemEstoqueId, codigo: p.codigo, codigoExterno: p.codigoExterno, valorUnitario: numeroParaCampo(p.valorUnitario), quantidade: numeroParaCampo(p.quantidade) })),
   })),
   descontoValor: numeroParaCampo(o.descontoValor),
   descontoTipo: o.descontoTipo,
@@ -226,8 +228,16 @@ function Formulario({ inicial, orcamento, numero }: { inicial: Form; orcamento?:
             render={({ field, fieldState }) => <Campo rotulo="Telefone" value={field.value} onChangeText={(v) => field.onChange(formatarTelefone(v))} erro={fieldState.error?.message} keyboardType="phone-pad" />}
           />
           {texto('cliente.email', 'E-mail', { keyboardType: 'email-address', autoCapitalize: 'none' })}
-          {texto('codigoCliente', 'Código do cliente (opcional)')}
           <VinculoCliente control={control} />
+        </Secao>
+
+        <Secao titulo="Informações adicionais">
+          {texto('codigoCliente', 'Pedidos, requisições de compra e outras referências', {
+            multiline: true,
+            scrollEnabled: false,
+            placeholder: 'Ex.: Número Pedido \nRequisição',
+            dica: 'Uma por linha. Aparece no orçamento logo abaixo do cliente.',
+          })}
         </Secao>
 
         <Secao titulo="Serviços">
@@ -261,6 +271,37 @@ function VinculoCliente({ control }: { control: Control<Form> }) {
   return <Controller control={control} name="salvarCliente" render={({ field }) => <Caixa marcado={field.value} aoMudar={field.onChange} rotulo="Salvar no cadastro de clientes" />} />;
 }
 
+/** Mostra a que produto do estoque a peça está ligada e avisa se o orçamento usa mais do que o disponível. */
+function SituacaoEstoque({ control, codigo, itemEstoqueId, aoDesvincular }: { control: Control<Form>; codigo: string; itemEstoqueId: string | null; aoDesvincular: () => void }) {
+  const { empresa } = useAuth();
+  const itens = useWatch({ control, name: 'itens' });
+  const produto = useProdutoDaPeca(codigo, itemEstoqueId);
+  if (!produto) return null;
+  // A mesma peça pode aparecer em mais de um serviço: vale a soma
+  const usadas = (itens ?? [])
+    .flatMap((i) => i.pecas ?? [])
+    .filter((p) => p.itemEstoqueId === produto.id || p.codigo.trim() === produto.codigo)
+    .reduce((soma, p) => soma + paraNumero(p.quantidade), 0);
+  return (
+    <View style={{ gap: 6 }}>
+      <Pressable onPress={aoDesvincular} accessibilityRole="button" accessibilityLabel="Desvincular do estoque" style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+        <Feather name="link" size={12} color={cor.carbono} />
+        <Text style={{ flexShrink: 1, color: cor.carbono, fontFamily: fonte.regular, fontSize: 12.5 }}>
+          Do estoque: {produto.nome} ({formatarQtd(produto.quantidadeDisponivel)} {produto.unidade} disponível). Toque para desvincular.
+        </Text>
+      </Pressable>
+      {usadas > produto.quantidadeDisponivel && (
+        <View accessibilityRole="alert" style={{ flexDirection: 'row', gap: 6 }}>
+          <Feather name="alert-triangle" size={14} color={cor.perigo} style={{ marginTop: 2 }} />
+          <Text style={{ flexShrink: 1, color: cor.perigo, fontFamily: fonte.media, fontSize: 13.5 }}>
+            Este orçamento usa {formatarQtd(usadas)} {produto.unidade}, acima do disponível.{empresa?.permitirSemEstoque === false ? ' Não será possível aprovar.' : ''}
+          </Text>
+        </View>
+      )}
+    </View>
+  );
+}
+
 function ItemServico({ form, indice, podeRemover, aoRemover }: { form: UseFormReturn<Form>; indice: number; podeRemover: boolean; aoRemover: () => void }) {
   const { control, formState } = form;
   const erros = formState.errors.itens?.[indice];
@@ -280,6 +321,8 @@ function ItemServico({ form, indice, podeRemover, aoRemover }: { form: UseFormRe
       pecas.update(j, {
         nome: est.nome,
         itemEstoqueId: est.id,
+        codigo: est.codigo,
+        codigoExterno: est.codigoExterno,
         valorUnitario: numeroParaCampo(est.precoUnitario),
         quantidade: paraNumero(atual?.quantidade) > 0 ? atual!.quantidade : '1',
       });
@@ -290,12 +333,32 @@ function ItemServico({ form, indice, podeRemover, aoRemover }: { form: UseFormRe
   const escolherServico = () => {
     selecao.aoEscolherServico((s) => {
       form.setValue(`itens.${indice}.servicoId`, s.id, { shouldDirty: true });
+      form.setValue(`itens.${indice}.codigo`, s.codigo, { shouldDirty: true });
+      form.setValue(`itens.${indice}.codigoExterno`, s.codigoExterno, { shouldDirty: true });
       form.setValue(`itens.${indice}.descricao`, s.nome, { shouldDirty: true });
       form.setValue(`itens.${indice}.valorUnitario`, numeroParaCampo(s.precoBase), { shouldDirty: true });
       form.clearErrors(`itens.${indice}`);
     });
     router.push('/selecionar-servico');
   };
+
+  /** Desvincular limpa os códigos que vieram do cadastro (o código interno é o que liga a peça ao estoque). */
+  const limparCodigos = (campo: `itens.${number}` | `itens.${number}.pecas.${number}`) => {
+    form.setValue(`${campo}.codigo`, '', { shouldDirty: true });
+    form.setValue(`${campo}.codigoExterno`, '', { shouldDirty: true });
+  };
+  const camposCodigo = (base: `itens.${number}` | `itens.${number}.pecas.${number}`, erro?: { codigo?: { message?: string }; codigoExterno?: { message?: string } }) => (
+    <View style={{ flexDirection: 'row', gap: 10 }}>
+      {([['codigo', 'Código interno'], ['codigoExterno', 'Código externo']] as const).map(([nome, rotulo]) => (
+        <Controller
+          key={nome}
+          control={control}
+          name={`${base}.${nome}`}
+          render={({ field }) => <Campo rotulo={rotulo} value={field.value} onChangeText={field.onChange} maxLength={60} autoCapitalize="characters" autoCorrect={false} erro={erro?.[nome]?.message} containerStyle={{ flex: 1 }} />}
+        />
+      ))}
+    </View>
+  );
 
   const campoNum = (name: `itens.${number}.valorUnitario` | `itens.${number}.quantidade` | `itens.${number}.pecas.${number}.valorUnitario` | `itens.${number}.pecas.${number}.quantidade`, rotulo: string, erro?: string) => (
     <Controller
@@ -317,12 +380,12 @@ function ItemServico({ form, indice, podeRemover, aoRemover }: { form: UseFormRe
       <View style={{ padding: 12, gap: 12 }}>
         <Botao titulo="Escolher do cadastro" icone="list" variante="secundario" pequeno style={{ alignSelf: 'flex-start' }} onPress={escolherServico} />
         {!!item?.servicoId && (
-          <Pressable onPress={() => form.setValue(`itens.${indice}.servicoId`, null, { shouldDirty: true })} accessibilityRole="button" accessibilityLabel="Desvincular do cadastro de serviços" style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+          <Pressable onPress={() => { form.setValue(`itens.${indice}.servicoId`, null, { shouldDirty: true }); limparCodigos(`itens.${indice}`); }} accessibilityRole="button" accessibilityLabel="Desvincular do cadastro de serviços" style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
             <Feather name="link" size={12} color={cor.carbono} />
             <Text style={{ color: cor.carbono, fontFamily: fonte.regular, fontSize: 12.5 }}>Do cadastro de serviços. Toque para desvincular.</Text>
           </Pressable>
         )}
-        <Controller control={control} name={`itens.${indice}.tipo`} render={({ field }) => <Campo rotulo="Tipo" value={field.value} onChangeText={field.onChange} placeholder="Ex.: Manutenção" erro={erros?.tipo?.message} />} />
+        {camposCodigo(`itens.${indice}`, erros)}
         <Controller control={control} name={`itens.${indice}.descricao`} render={({ field }) => <Campo rotulo="Descrição" value={field.value} onChangeText={field.onChange} multiline erro={erros?.descricao?.message} />} />
         <View style={{ flexDirection: 'row', gap: 10 }}>
           {campoNum(`itens.${indice}.valorUnitario`, 'Valor (R$)', erros?.valorUnitario?.message)}
@@ -343,6 +406,7 @@ function ItemServico({ form, indice, podeRemover, aoRemover }: { form: UseFormRe
                   <BotaoIcone icone="x" rotulo={`Remover peça ${j + 1}`} onPress={() => pecas.remove(j)} />
                 </View>
               </View>
+              {camposCodigo(`itens.${indice}.pecas.${j}`, ep)}
               <Controller
                 control={control}
                 name={`itens.${indice}.pecas.${j}.nome`}
@@ -356,16 +420,16 @@ function ItemServico({ form, indice, podeRemover, aoRemover }: { form: UseFormRe
                   />
                 )}
               />
-              {atual?.itemEstoqueId && (
-                <Pressable onPress={() => form.setValue(`itens.${indice}.pecas.${j}.itemEstoqueId`, null, { shouldDirty: true })} accessibilityRole="button" accessibilityLabel="Desvincular do estoque" style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                  <Feather name="link" size={12} color={cor.carbono} />
-                  <Text style={{ color: cor.carbono, fontFamily: fonte.regular, fontSize: 12.5 }}>Do estoque (reserva ao aprovar). Toque para desvincular.</Text>
-                </Pressable>
-              )}
               <View style={{ flexDirection: 'row', gap: 10 }}>
                 {campoNum(`itens.${indice}.pecas.${j}.valorUnitario`, 'Valor (R$)', ep?.valorUnitario?.message)}
                 {campoNum(`itens.${indice}.pecas.${j}.quantidade`, 'Qtd.', ep?.quantidade?.message)}
               </View>
+              <SituacaoEstoque
+                control={control}
+                codigo={atual?.codigo ?? ''}
+                itemEstoqueId={atual?.itemEstoqueId ?? null}
+                aoDesvincular={() => { form.setValue(`itens.${indice}.pecas.${j}.itemEstoqueId`, null, { shouldDirty: true }); limparCodigos(`itens.${indice}.pecas.${j}`); }}
+              />
             </View>
           );
         })}
@@ -375,12 +439,14 @@ function ItemServico({ form, indice, podeRemover, aoRemover }: { form: UseFormRe
   );
 }
 
-const e2 = StyleSheet.create({
+const e2 = criarEstilos(() =>
+  StyleSheet.create({
   total: { fontFamily: fonte.semi, fontSize: 24, color: cor.carbono, ...fonte.numeros },
   item: { borderWidth: 1, borderColor: cor.linha, borderRadius: 6, overflow: 'hidden' },
-  itemTopo: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: 'rgba(236,239,243,.6)', paddingLeft: 12, paddingRight: 4, minHeight: 44, borderBottomWidth: 1, borderBottomColor: cor.linha },
+  itemTopo: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: cor.fundo, paddingLeft: 12, paddingRight: 4, minHeight: 44, borderBottomWidth: 1, borderBottomColor: cor.linha },
   itemTotal: { fontFamily: fonte.semi, fontSize: 15, color: cor.texto, ...fonte.numeros, marginRight: 4 },
   pecas: { borderTopWidth: 1, borderTopColor: cor.linha, padding: 12, gap: 12 },
   peca: { gap: 10, paddingLeft: 10, borderLeftWidth: 2, borderLeftColor: cor.linha },
   pecaTotal: { fontFamily: fonte.media, fontSize: 14, color: cor.texto, ...fonte.numeros },
-});
+  }),
+);

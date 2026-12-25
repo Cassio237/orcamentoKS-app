@@ -52,6 +52,7 @@ export const empresaSchema = z.object({
   responsavel: texto(120),
   validadePadraoDias: z.coerce.number().int().min(1).max(365),
   observacoesPadrao: texto(2000),
+  permitirSemEstoque: z.boolean().optional(),
 });
 
 // ---------- Usuários ----------
@@ -90,6 +91,7 @@ export const RELATORIO_MAX_FOTOS = 30;
 // Campos .optional(): se o cliente não enviar (ex.: versão antiga do app), o valor salvo é mantido.
 export const itemEstoqueSchema = z.object({
   nome: obrigatorio(160),
+  /** Código interno. Vazio no cadastro: a API gera um (PC-0001). */
   codigo: texto(60),
   codigoExterno: texto(60).optional(),
   informacoes: texto(2000).optional(),
@@ -106,22 +108,27 @@ export const ajusteEstoqueSchema = z.object({
 // ---------- Serviços (catálogo) ----------
 export const servicoSchema = z.object({
   nome: obrigatorio(160),
+  /** Código interno. Vazio no cadastro: a API gera um (SV-0001). */
   codigo: texto(60),
   codigoExterno: texto(60),
   precoBase: dinheiro,
 });
 
 // ---------- Orçamentos ----------
+/** Se não forem enviados, a API copia os códigos do catálogo ou do estoque vinculado. */
+const codigosCopiados = { codigo: texto(60).optional(), codigoExterno: texto(60).optional() };
+
 export const pecaSchema = z.object({
   nome: obrigatorio(160, 'Informe o nome da peça'),
   itemEstoqueId: z.string().nullable().optional(),
+  ...codigosCopiados,
   valorUnitario: dinheiro,
   quantidade: quantidade,
 });
 
 export const itemOrcamentoSchema = z.object({
   servicoId: z.string().nullable().optional(),
-  tipo: texto(60),
+  ...codigosCopiados,
   descricao: obrigatorio(2000, 'Descreva o serviço'),
   valorUnitario: dinheiro,
   quantidade: quantidade,
@@ -139,7 +146,8 @@ export const orcamentoSchema = z.object({
     telefone: texto(30),
     email: emailOpcional.optional().default(''),
   }),
-  codigoCliente: texto(60).optional(),
+  /** Informações adicionais: pedidos, requisições de compra e outras referências do cliente, uma por linha */
+  codigoCliente: texto(2000).optional(),
   salvarCliente: z.boolean().optional().default(false),
   itens: z.array(itemOrcamentoSchema).min(1, 'Adicione pelo menos um item').max(200),
   descontoValor: dinheiro,
@@ -160,6 +168,9 @@ export const listaQuerySchema = z.object({
   pagina: z.coerce.number().int().min(1).optional().default(1),
   porPagina: z.coerce.number().int().min(1).max(100).optional().default(20),
 });
+
+/** `codigo`: busca exata pelo código interno. */
+export const estoqueListaQuerySchema = listaQuerySchema.extend({ codigo: texto(60).optional() });
 
 export const orcamentoListaQuerySchema = listaQuerySchema.extend({
   status: z.enum(STATUS_ORCAMENTO).optional(),

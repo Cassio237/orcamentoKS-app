@@ -5,7 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { ImagePlus, Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ImagePlus, Loader2, Moon, Pencil, Plus, Sun, Trash2 } from 'lucide-react';
 import type { z } from 'zod';
 import {
   empresaSchema,
@@ -21,6 +21,8 @@ import {
 } from '@orcamentoks/shared';
 import { ApiError, api, mensagemErro, urlArquivo } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { useTema, type Tema } from '@/lib/tema';
+import { cn } from '@/lib/utils';
 import { useEmpresa, useUsuarios } from '@/lib/consultas';
 import { aplicarErrosApi } from '@/lib/formulario';
 import { Botao } from '@/components/ui/botao';
@@ -40,12 +42,13 @@ export function Configuracoes() {
       {params.get('boasVindas') && (
         <div className="mb-6 rounded-lg border border-carbono/30 bg-carbono-claro px-5 py-4">
           <p className="font-semibold">Sua empresa foi criada.</p>
-          <p className="text-[15px] text-suave">Preencha os dados abaixo e adicione a logo: eles aparecem no cabeçalho de todo orçamento impresso.</p>
+          <p className="text-corpo text-suave">Preencha os dados abaixo e adicione a logo: eles aparecem no cabeçalho de todo orçamento impresso.</p>
         </div>
       )}
       <div className="flex flex-col gap-6">
         {empresa.isLoading || !empresa.data ? <Carregando /> : <FormEmpresa empresa={empresa.data} podeEditar={admin} />}
         {admin && <Equipe />}
+        <Aparencia />
         <TrocarSenha />
         <Dispositivos />
       </div>
@@ -55,10 +58,10 @@ export function Configuracoes() {
 
 function Painel({ titulo, descricao, acao, children }: { titulo: string; descricao?: string; acao?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <section className="rounded-lg border border-linha bg-white p-5 sm:p-6">
+    <section className="rounded-lg border border-linha bg-superficie p-5 sm:p-6">
       <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-[17px] font-semibold">{titulo}</h2>
+          <h2 className="text-destaque font-semibold">{titulo}</h2>
           {descricao && <p className="mt-0.5 text-sm text-suave">{descricao}</p>}
         </div>
         {acao}
@@ -104,7 +107,7 @@ function Logo({ empresa, podeEditar }: { empresa: Empresa; podeEditar: boolean }
 
   return (
     <div>
-      <p className="mb-1 text-[13px] font-medium text-suave">Logo</p>
+      <p className="mb-1 text-pequeno font-medium text-suave">Logo</p>
       <button
         type="button"
         disabled={!podeEditar || enviando}
@@ -125,7 +128,7 @@ function Logo({ empresa, podeEditar }: { empresa: Empresa; podeEditar: boolean }
       {empresa.logo && podeEditar && (
         <button
           type="button"
-          className="mt-1 text-[13px] text-suave hover:text-perigo"
+          className="mt-1 text-pequeno text-suave hover:text-perigo"
           onClick={async () => {
             try {
               aplicar(await api.delete('/empresa/logo').then(() => api.get<Empresa>('/empresa')));
@@ -203,6 +206,16 @@ function FormEmpresa({ empresa, podeEditar }: { empresa: Empresa; podeEditar: bo
             <Campo rotulo="Observações padrão" dica="Já vêm preenchidas em todo orçamento novo." erro={e.observacoesPadrao?.message} className="sm:col-span-6">
               {(p) => <Textarea {...p} rows={3} {...f.register('observacoesPadrao')} />}
             </Campo>
+            <div className="border-t border-linha pt-4 sm:col-span-6">
+              <p className="mb-2 font-semibold">Estoque</p>
+              <label className="flex cursor-pointer items-start gap-3">
+                <input type="checkbox" className="mt-1 size-4 shrink-0 accent-carbono" {...f.register('permitirSemEstoque')} />
+                <span>
+                  <span className="block text-corpo">Permitir aprovar orçamentos sem peças suficientes no estoque</span>
+                  <span className="block text-pequeno text-suave">O sistema avisa a falta, e a quantidade pode ficar negativa até a reposição. Desmarcado, a aprovação é bloqueada.</span>
+                </span>
+              </label>
+            </div>
           </fieldset>
           {podeEditar && (
             <div className="mt-5 flex justify-end">
@@ -254,9 +267,9 @@ function Dispositivos() {
               <div>
                 <p className="font-medium">
                   {nomeDispositivo(s.dispositivo)}
-                  {s.atual && <span className="ml-2 text-[13px] font-normal text-ok">este dispositivo</span>}
+                  {s.atual && <span className="ml-2 text-pequeno font-normal text-ok">este dispositivo</span>}
                 </p>
-                <p className="text-[13px] text-suave">
+                <p className="text-pequeno text-suave">
                   Entrou em {new Date(s.criadoEm).toLocaleDateString('pt-BR')}. Último acesso {new Date(s.ultimoUsoEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}.
                 </p>
               </div>
@@ -302,7 +315,7 @@ function Equipe() {
           <tbody>
             {q.data?.map((u) => (
               <tr key={u.id}>
-                <td className="font-medium">{u.nome}{u.id === eu?.id && <span className="ml-2 text-[13px] font-normal text-suave">(você)</span>}</td>
+                <td className="font-medium">{u.nome}{u.id === eu?.id && <span className="ml-2 text-pequeno font-normal text-suave">(você)</span>}</td>
                 <td>{u.email}</td>
                 <td>{u.papel === 'ADMIN' ? 'Administrador' : 'Membro'}</td>
                 <td>
@@ -381,6 +394,36 @@ function FormUsuario({ usuario, aoFechar }: { usuario?: Usuario; aoFechar: () =>
         </div>
       </form>
     </Dialogo>
+  );
+}
+
+function Aparencia() {
+  const { tema, definir } = useTema();
+  const opcoes: { valor: Tema; rotulo: string; Icone: typeof Sun }[] = [
+    { valor: 'claro', rotulo: 'Claro', Icone: Sun },
+    { valor: 'escuro', rotulo: 'Escuro', Icone: Moon },
+  ];
+  return (
+    <Painel titulo="Aparência" descricao="Vale só para este navegador.">
+      <div className="inline-flex gap-1 rounded-lg border border-linha p-1" role="radiogroup" aria-label="Tema">
+        {opcoes.map(({ valor, rotulo, Icone }) => (
+          <button
+            key={valor}
+            type="button"
+            role="radio"
+            aria-checked={tema === valor}
+            onClick={() => definir(valor)}
+            className={cn(
+              'inline-flex h-10 items-center gap-2 rounded-md px-4 font-medium transition-colors',
+              tema === valor ? 'bg-grafite text-white' : 'text-suave hover:bg-fundo hover:text-texto',
+            )}
+          >
+            <Icone className="size-[18px]" aria-hidden />
+            {rotulo}
+          </button>
+        ))}
+      </div>
+    </Painel>
   );
 }
 

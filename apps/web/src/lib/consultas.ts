@@ -1,9 +1,11 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
+import { useDebounce } from '@/hooks/useDebounce';
 import type {
   Cliente,
   ClienteInput,
   Empresa,
+  FaltasOrcamento,
   ItemEstoque,
   ItemEstoqueInput,
   Orcamento,
@@ -38,6 +40,10 @@ export const useResumo = () => useQuery({ queryKey: ['orcamentos', 'resumo'], qu
 
 export const useOrcamento = (id?: string) =>
   useQuery({ queryKey: ['orcamentos', id], queryFn: () => api.get<Orcamento>(`/orcamentos/${id}`), enabled: !!id });
+
+/** Peças acima do disponível. Sempre busca de novo: o estoque muda por fora deste orçamento. */
+export const useFaltas = (id?: string) =>
+  useQuery({ queryKey: ['orcamentos', id, 'faltas'], queryFn: () => api.get<FaltasOrcamento>(`/orcamentos/${id}/faltas`), enabled: !!id, staleTime: 0 });
 
 export const useNovoOrcamentoPadrao = (ativo: boolean) =>
   useQuery({
@@ -112,6 +118,14 @@ export const useEstoque = (p: ListaParams) =>
     queryFn: () => api.get<Pagina<ItemEstoque>>(`/estoque${qs({ ...p })}`),
     placeholderData: keepPreviousData,
   });
+
+/** Produto de uma peça do orçamento, com a mesma regra da API: primeiro pelo código digitado, depois pelo vínculo. */
+export function useProdutoDaPeca(codigo: string, itemEstoqueId: string | null) {
+  const c = useDebounce(codigo.trim());
+  const porCodigo = useQuery({ queryKey: ['estoque', { codigo: c }], queryFn: () => api.get<Pagina<ItemEstoque>>(`/estoque${qs({ codigo: c })}`), enabled: !!c });
+  const porId = useQuery({ queryKey: ['estoque', itemEstoqueId], queryFn: () => api.get<ItemEstoque>(`/estoque/${itemEstoqueId}`), enabled: !!itemEstoqueId });
+  return (c ? porCodigo.data?.dados[0] : undefined) ?? (itemEstoqueId ? porId.data : undefined);
+}
 
 export interface Movimentacao {
   id: string;

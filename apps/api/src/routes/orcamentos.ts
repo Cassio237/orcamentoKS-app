@@ -11,19 +11,22 @@ import {
   statusSchema,
   totalItem,
   totalLinha,
+  type FaltasOrcamento,
   type Resumo,
 } from '@orcamentoks/shared';
 import type { z } from 'zod';
 import { db, type Tx } from '../db';
 import { clientes, empresas, itensEstoque, orcamentoItens, orcamentoPecas, orcamentos, relatorioFotos, relatoriosTecnicos, servicoEstoque } from '../db/schema';
 import { AppError, conflito, naoEncontrado } from '../lib/erros';
-import { movimentarEstoqueDoOrcamento } from '../lib/estoque';
-import { removerArquivos } from '../lib/imagens';
-import { orcamentoDto, orcamentoResumoDto, type OrcamentoCompleto } from '../lib/serializar';
+import { faltasDoOrcamento, movimentarEstoqueDoOrcamento, permiteSemEstoque } from '../lib/estoque';
+import { lerLogo, removerArquivos } from '../lib/imagens';
+import { cabecalhosPdf, limitePdf, pdfOrcamento } from '../lib/pdf';
+import { empresaDto, orcamentoDto, orcamentoResumoDto, type OrcamentoCompleto } from '../lib/serializar';
 import { escaparLike } from '../lib/util';
 
 type DadosOrcamento = z.output<typeof orcamentoSchema>;
-type Itens = { servicoId?: string | null; tipo: string; descricao: string; valorUnitario: number; quantidade: number; pecas: { nome: string; itemEstoqueId?: string | null; valorUnitario: number; quantidade: number }[] }[];
+type Codigos = { codigo?: string; codigoExterno?: string };
+type Itens = (Codigos & { servicoId?: string | null; descricao: string; valorUnitario: number; quantidade: number; pecas: (Codigos & { nome: string; itemEstoqueId?: string | null; valorUnitario: number; quantidade: number })[] })[];
 
 const hojeIso = () => {
   const d = new Date();
@@ -35,7 +38,7 @@ const somarDias = (iso: string, dias: number) => {
   return d.toISOString().slice(0, 10);
 };
 
-async function buscarCompleto(exec: Tx | typeof db, id: string, empresaId: string): Promise<OrcamentoCompleto> {
+export async function buscarCompleto(exec: Tx | typeof db, id: string, empresaId: string): Promise<OrcamentoCompleto> {
   const o = await exec.query.orcamentos.findFirst({
     where: and(eq(orcamentos.id, id), eq(orcamentos.empresaId, empresaId)),
     with: {
@@ -45,6 +48,12 @@ async function buscarCompleto(exec: Tx | typeof db, id: string, empresaId: strin
   });
   if (!o) throw naoEncontrado('Orçamento');
   return o;
+}
+
+export async function buscarEmpresa(id: string) {
+  const [e] = await db.select().from(empresas).where(eq(empresas.id, id));
+  if (!e) throw naoEncontrado('Empresa');
+  return e;
 }
 
 async function proximoNumero(tx: Tx, empresaId: string) {
@@ -65,7 +74,8 @@ async function inserirItens(tx: Tx, orcamentoId: string, itens: Itens) {
         orcamentoId,
         ordem,
         servicoId: item.servicoId || null,
-        tipo: item.tipo,
+        codigo: item.codigo,
+        codigoExterno: item.codigoExterno,
         descricao: item.descricao,
         valorUnitario: item.valorUnitario,
         quantidade: item.quantidade,
@@ -79,6 +89,8 @@ async function inserirItens(tx: Tx, orcamentoId: string, itens: Itens) {
           ordem: ordemPeca,
           nome: p.nome,
           itemEstoqueId: p.itemEstoqueId || null,
+          codigo: p.codigo,
+          codigoExterno: p.codigoExterno,
           valorUnitario: p.valorUnitario,
           quantidade: p.quantidade,
           valorTotal: totalLinha(p),
@@ -88,23 +100,49 @@ async function inserirItens(tx: Tx, orcamentoId: string, itens: Itens) {
   }
 }
 
-/** Valida vínculos (cliente e estoque pertencem à empresa) e monta os campos do cabeçalho. */
+/**
+ * Confere se os vínculos com estoque e catálogo são da empresa e copia deles os códigos não enviados.
+ * O código interno digitado numa peça identifica o produto: se existir no estoque, vale ele, para a baixa sair do item certo.
+ */
+async function vincularItens(tx: Tx, empresaId: string, itens: Itens): Promise<Itens> {
+  const idsEstoque = [...new Set(itens.flatMap((i) => i.pecas.map((p) => p.itemEstoqueId).filter((x): x is string => !!x)))];
+  const codigosPecas = [...new Set(itens.flatMap((i) => i.pecas.map((p) => p.codigo).filter((x): x is string => !!x)))];
+  const doEstoque = idsEstoque.length || codigosPecas.length
+    ? await tx
+        .select({ id: itensEstoque.id, codigo: itensEstoque.codigo, codigoExterno: itensEstoque.codigoExterno })
+        .from(itensEstoque)
+        .where(and(eq(itensEstoque.empresaId, empresaId), or(inArray(itensEstoque.id, idsEstoque), inArray(itensEstoque.codigo, codigosPecas))))
+    : [];
+  const produtoPorId = new Map(doEstoque.map((e) => [e.id, e]));
+  const produtoPorCodigo = new Map(doEstoque.map((e) => [e.codigo, e]));
+  if (idsEstoque.some((id) => !produtoPorId.has(id))) throw new AppError(400, 'Peça vinculada a um item de estoque inválido');
+
+  const idsServico = [...new Set(itens.map((i) => i.servicoId).filter((x): x is string => !!x))];
+  const doCatalogo = idsServico.length
+    ? await tx
+        .select({ id: servicoEstoque.id, codigo: servicoEstoque.codigo, codigoExterno: servicoEstoque.codigoExterno })
+        .from(servicoEstoque)
+        .where(and(eq(servicoEstoque.empresaId, empresaId), inArray(servicoEstoque.id, idsServico)))
+    : [];
+  if (doCatalogo.length !== idsServico.length) throw new AppError(400, 'Item vinculado a um serviço inválido ou excluído do catálogo');
+
+  const servicoPorId = new Map(doCatalogo.map((s) => [s.id, s]));
+  const comCodigos = <T extends Codigos>(x: T, origem?: Codigos) => ({
+    ...x,
+    codigo: x.codigo ?? origem?.codigo,
+    codigoExterno: x.codigoExterno ?? origem?.codigoExterno,
+  });
+  return itens.map((i) => ({
+    ...comCodigos(i, servicoPorId.get(i.servicoId ?? '')),
+    pecas: i.pecas.map((p) => {
+      const produto = produtoPorCodigo.get(p.codigo ?? '') ?? produtoPorId.get(p.itemEstoqueId ?? '');
+      return { ...comCodigos(p, produto), itemEstoqueId: produto?.id ?? null };
+    }),
+  }));
+}
+
+/** Valida o vínculo com o cliente e monta os campos do cabeçalho. */
 async function prepararCampos(tx: Tx, empresaId: string, dados: DadosOrcamento) {
-  const idsEstoque = [...new Set(dados.itens.flatMap((i) => i.pecas.map((p) => p.itemEstoqueId).filter((x): x is string => !!x)))];
-  if (idsEstoque.length) {
-    const [{ n }] = (await tx
-      .select({ n: count() })
-      .from(itensEstoque)
-      .where(and(eq(itensEstoque.empresaId, empresaId), inArray(itensEstoque.id, idsEstoque)))) as [{ n: number }];
-    if (n !== idsEstoque.length) throw new AppError(400, 'Peça vinculada a um item de estoque inválido');
-  }
-
-  const idsServico = [...new Set(dados.itens.map((i) => i.servicoId).filter((x): x is string => !!x))];
-  if (idsServico.length) {
-    const n = await tx.$count(servicoEstoque, and(eq(servicoEstoque.empresaId, empresaId), inArray(servicoEstoque.id, idsServico)));
-    if (n !== idsServico.length) throw new AppError(400, 'Item vinculado a um serviço inválido ou excluído do catálogo');
-  }
-
   const dadosCliente = { ...dados.cliente, email: dados.cliente.email ?? '' };
   let clienteId: string | null = null;
   if (dados.clienteId) {
@@ -203,14 +241,34 @@ export async function rotasOrcamentos(app: FastifyInstance) {
 
   app.get<{ Params: { id: string } }>('/:id', async (req) => orcamentoDto(await buscarCompleto(db, req.params.id, req.usuario.empresaId)));
 
+  app.get<{ Params: { id: string } }>('/:id/pdf', limitePdf, async (req, reply) => {
+    const { empresaId } = req.usuario;
+    const o = orcamentoDto(await buscarCompleto(db, req.params.id, empresaId));
+    const empresa = await buscarEmpresa(empresaId);
+    return reply.headers(cabecalhosPdf('orcamento', o.numero)).send(await pdfOrcamento(o, empresaDto(empresa), await lerLogo(empresa.logoChave)));
+  });
+
+  /** Peças em quantidade maior que a disponível, para avisar antes de aprovar ou concluir. */
+  app.get<{ Params: { id: string } }>('/:id/faltas', async (req): Promise<FaltasOrcamento> => {
+    const { empresaId } = req.usuario;
+    const [o] = await db
+      .select({ id: orcamentos.id, status: orcamentos.status })
+      .from(orcamentos)
+      .where(and(eq(orcamentos.id, req.params.id), eq(orcamentos.empresaId, empresaId)));
+    if (!o) throw naoEncontrado('Orçamento');
+    const [permitirSemEstoque, itens] = await Promise.all([permiteSemEstoque(db, empresaId), faltasDoOrcamento(db, empresaId, o.id, o.status)]);
+    return { permitirSemEstoque, itens };
+  });
+
   app.post('/', async (req, reply) => {
     const dados = orcamentoSchema.parse(req.body);
     const { empresaId, id: usuarioId } = req.usuario;
     const o = await db.transaction(async (tx) => {
+      const itens = await vincularItens(tx, empresaId, dados.itens);
       const campos = await prepararCampos(tx, empresaId, dados);
       const numero = await proximoNumero(tx, empresaId);
       const [novo] = await tx.insert(orcamentos).values({ ...campos, empresaId, numero, criadoPorId: usuarioId }).returning();
-      await inserirItens(tx, novo!.id, dados.itens);
+      await inserirItens(tx, novo!.id, itens);
       return buscarCompleto(tx, novo!.id, empresaId);
     });
     return reply.status(201).send(orcamentoDto(o));
@@ -229,10 +287,11 @@ export async function rotasOrcamentos(app: FastifyInstance) {
       if (STATUS_BLOQUEADOS.includes(atual.status)) {
         throw conflito('Orçamentos aprovados ou concluídos não podem ser editados. Volte o status para "Enviado" antes.');
       }
+      const itens = await vincularItens(tx, empresaId, dados.itens);
       const campos = await prepararCampos(tx, empresaId, dados);
       await tx.update(orcamentos).set(campos).where(eq(orcamentos.id, atual.id));
       await tx.delete(orcamentoItens).where(eq(orcamentoItens.orcamentoId, atual.id));
-      await inserirItens(tx, atual.id, dados.itens);
+      await inserirItens(tx, atual.id, itens);
       return buscarCompleto(tx, atual.id, empresaId);
     });
     return orcamentoDto(o);

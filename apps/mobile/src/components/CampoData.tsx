@@ -3,7 +3,7 @@ import { Platform, Pressable, Text, View } from 'react-native';
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { Feather } from '@expo/vector-icons';
 import { formatarData } from '@/lib/utils';
-import { cor } from '@/lib/tema';
+import { esquemaAtual, cor } from '@/lib/tema';
 import { Campo, estilos } from './ui';
 
 const paraIso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -38,7 +38,7 @@ export function CampoData({ rotulo, valor, aoMudar, erro, opcional }: { rotulo: 
         )}
       </View>
       {aberto && Platform.OS === 'ios' && (
-        <DateTimePicker value={paraDate(valor)} mode="date" display="inline" locale="pt-BR" onChange={(_, d) => d && aoMudar(paraIso(d))} accentColor={cor.carbono} />
+        <DateTimePicker value={paraDate(valor)} mode="date" display="inline" locale="pt-BR" onChange={(_, d) => d && aoMudar(paraIso(d))} accentColor={cor.carbono} themeVariant={esquemaAtual() === 'escuro' ? 'dark' : 'light'} />
       )}
       {!!erro && <Text style={[estilos.dica, { color: cor.perigo }]}>{erro}</Text>}
     </View>

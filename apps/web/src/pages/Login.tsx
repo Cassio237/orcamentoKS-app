@@ -50,7 +50,7 @@ export function Login() {
         )
       }
     >
-      <form onSubmit={enviar} className="flex flex-col gap-4" noValidate>
+      <form onSubmit={enviar} className="flex flex-col gap-5" noValidate>
         <Campo rotulo="E-mail" erro={f.formState.errors.email?.message}>
           {(p) => <Input {...p} type="email" autoComplete="email" autoFocus {...f.register('email')} />}
         </Campo>

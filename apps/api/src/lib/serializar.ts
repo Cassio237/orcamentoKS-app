@@ -25,6 +25,9 @@ export const empresaDto = (e: Sel<typeof empresas>): Empresa => ({
   logo: e.logoChave ? `/arquivos/${e.logoChave}` : null,
   validadePadraoDias: e.validadePadraoDias,
   observacoesPadrao: e.observacoesPadrao,
+  permitirSemEstoque: e.permitirSemEstoque,
+  corDestaque: e.corDestaque,
+  corAdicionais: e.corAdicionais,
 });
 
 export const clienteDto = (c: Sel<typeof clientes>): Cliente => ({
@@ -102,7 +105,8 @@ export const orcamentoDto = (o: OrcamentoCompleto): Orcamento => ({
   itens: o.itens.map((i) => ({
     id: i.id,
     servicoId: i.servicoId,
-    tipo: i.tipo,
+    codigo: i.codigo,
+    codigoExterno: i.codigoExterno,
     descricao: i.descricao,
     valorUnitario: i.valorUnitario,
     quantidade: i.quantidade,
@@ -111,6 +115,8 @@ export const orcamentoDto = (o: OrcamentoCompleto): Orcamento => ({
       id: p.id,
       nome: p.nome,
       itemEstoqueId: p.itemEstoqueId,
+      codigo: p.codigo,
+      codigoExterno: p.codigoExterno,
       valorUnitario: p.valorUnitario,
       quantidade: p.quantidade,
       valorTotal: p.valorTotal,

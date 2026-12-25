@@ -4,6 +4,18 @@
 @theme {
   --font-sans: 'Archivo Variable', ui-sans-serif, system-ui, sans-serif;
 
+  /* Tamanhos de texto do site todo: mude aqui. A folha do orçamento tem os seus em .papel */
+  --text-mini: 0.8125rem; /* 13px: etiquetas pequenas */
+  --text-pequeno: 0.9375rem; /* 15px: rótulos, dicas, cabeçalho das tabelas */
+  --text-sm: 1rem; /* 16px: links e textos de apoio */
+  --text-corpo: 1.0625rem; /* 17px: texto, campos e botões */
+  --text-destaque: 1.1875rem; /* 19px: nomes e subtítulos */
+  --text-lg: 1.25rem; /* 20px: título de janela */
+  --text-xl: 1.375rem; /* 22px */
+  --text-2xl: 1.625rem; /* 26px: título da tela de entrada */
+  --text-titulo: 1.875rem; /* 30px: título das páginas */
+  --text-total: 2.25rem; /* 36px: valor total */
+
   --color-grafite: #22262c;
   --color-grafite-2: #343a42;
   --color-fundo: #eceff3;
@@ -16,13 +28,53 @@
   --color-marca: #f5c842;
   --color-perigo: #b8402a;
   --color-ok: #2f7a4f;
+  --color-superficie: #ffffff; /* cartões, tabelas, campos */
+  --color-barra: #22262c; /* menu lateral e fundo da tela de entrada */
+  --color-sobre-cor: #ffffff; /* texto sobre botão azul ou vermelho */
+  --color-marca-texto: #6b5200;
 }
 
 @layer base {
   html { color: var(--color-texto); background: var(--color-fundo); -webkit-font-smoothing: antialiased; }
-  body { font-family: var(--font-sans); font-size: 15px; line-height: 1.5; }
+  html.escuro {
+    color-scheme: dark;
+    --color-grafite: #3b434d;
+    --color-grafite-2: #4a535e;
+    --color-fundo: #14171b;
+    --color-linha: #333a43;
+    --color-texto: #e4e8ed;
+    --color-suave: #9ba4b0;
+    --color-carbono: #86a0f5;
+    --color-carbono-escuro: #a9bbf8;
+    --color-carbono-claro: #1f2947;
+    --color-perigo: #e5806b;
+    --color-ok: #5cbf87;
+    --color-superficie: #1d2126;
+    --color-barra: #0d0f12;
+    --color-sobre-cor: #111418;
+    --color-marca-texto: #f5d76e;
+  }
+  body { font-family: var(--font-sans); font-size: var(--text-corpo); line-height: 1.5; }
   :focus-visible { outline: 2px solid var(--color-carbono); outline-offset: 2px; }
   input[type='number']::-webkit-inner-spin-button { opacity: 0.4; }
+}
+
+/* A folha A4 é papel: sempre clara e com os tamanhos de impressão, mesmo no tema escuro */
+.papel {
+  --color-grafite: #22262c;
+  --color-fundo: #eceff3;
+  --color-linha: #d5dae1;
+  --color-texto: #22262c;
+  --color-suave: #5d6673;
+  --color-carbono: #2340a0;
+  --text-mini: 0.75rem;
+  --text-pequeno: 0.8125rem;
+  --text-sm: 0.875rem;
+  --text-corpo: 0.9375rem;
+  --text-lg: 1.125rem;
+  color: var(--color-texto);
+  font-size: var(--text-corpo);
+  color-scheme: light;
 }
 
 @utility num {
@@ -39,7 +91,8 @@
 }
 
 @media print {
-  @page { size: A4; margin: 14mm; }
+  /* Sem margem na página, o navegador não imprime data, título e endereço do site. A margem vem da folha (estiloFolha) */
+  @page { size: A4; margin: 0; }
   html, body { background: white !important; font-size: 11pt; }
   .no-print { display: none !important; }
 }

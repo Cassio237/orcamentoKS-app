@@ -1,5 +1,5 @@
 import { Text, View } from 'react-native';
-import { formatarMoeda, type ItemEstoque } from '@orcamentoks/shared';
+import { formatarCodigos, formatarMoeda, type ItemEstoque } from '@orcamentoks/shared';
 import { formatarQtd } from '@/lib/utils';
 import { cor, fonte } from '@/lib/tema';
 import { Miniatura } from './Miniatura';
@@ -13,7 +13,7 @@ export function LinhaEstoque({ item: i, onPress }: { item: ItemEstoque; onPress:
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={{ fontFamily: fonte.media, fontSize: 16, color: cor.texto }} numberOfLines={1}>{i.nome}</Text>
         <Text style={{ fontFamily: fonte.regular, fontSize: 13, color: cor.suave }}>
-          {[i.codigo, formatarMoeda(i.precoUnitario)].filter(Boolean).join('   ')}
+          {[formatarCodigos(i), formatarMoeda(i.precoUnitario)].filter(Boolean).join('   ')}
         </Text>
       </View>
       <View style={{ alignItems: 'flex-end' }}>

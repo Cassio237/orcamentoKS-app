@@ -12,10 +12,10 @@ import { useAuth } from '@/lib/auth';
 import { avisar } from '@/lib/avisos';
 import { aplicarErrosApi } from '@/lib/formulario';
 import { cor } from '@/lib/tema';
-import { Botao, Campo, Secao, T } from '@/components/ui';
+import { Botao, Caixa, Campo, Secao, T } from '@/components/ui';
 import { Tela } from '@/components/Tela';
 
-interface Form { nome: string; cpfCnpj: string; endereco: string; telefone: string; email: string; responsavel: string; validadePadraoDias: string; observacoesPadrao: string }
+interface Form { nome: string; cpfCnpj: string; endereco: string; telefone: string; email: string; responsavel: string; validadePadraoDias: string; observacoesPadrao: string; permitirSemEstoque: boolean }
 
 export default function DadosEmpresa() {
   const { empresa, usuario, atualizarEmpresa } = useAuth();
@@ -67,7 +67,7 @@ export default function DadosEmpresa() {
     }
   });
 
-  const campo = (name: keyof Form, rotulo: string, extra: object = {}) => (
+  const campo = (name: Exclude<keyof Form, 'permitirSemEstoque'>, rotulo: string, extra: object = {}) => (
     <Controller control={f.control} name={name} render={({ field, fieldState }) => <Campo rotulo={rotulo} value={field.value} onChangeText={field.onChange} erro={fieldState.error?.message} editable={admin} {...extra} />} />
   );
 
@@ -114,6 +114,14 @@ export default function DadosEmpresa() {
       <Secao titulo="Padrões dos orçamentos novos">
         {campo('validadePadraoDias', 'Validade (dias)', { keyboardType: 'number-pad' })}
         {campo('observacoesPadrao', 'Observações', { multiline: true })}
+      </Secao>
+      <Secao titulo="Estoque">
+        <Controller
+          control={f.control}
+          name="permitirSemEstoque"
+          render={({ field }) => <Caixa marcado={field.value} aoMudar={field.onChange} desativado={!admin} rotulo="Permitir aprovar orçamentos sem peças suficientes no estoque" />}
+        />
+        <T v="pequeno">O sistema avisa a falta, e a quantidade pode ficar negativa até a reposição. Desmarcado, a aprovação é bloqueada.</T>
       </Secao>
     </Tela>
   );

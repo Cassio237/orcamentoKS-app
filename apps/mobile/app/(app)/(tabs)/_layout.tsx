@@ -12,13 +12,13 @@ export default function AbasLayout() {
   return (
     <Tabs
       screenOptions={{
-        headerStyle: { backgroundColor: cor.grafite },
+        headerStyle: { backgroundColor: cor.barra },
         headerTintColor: cor.branco,
         headerTitleStyle: { fontFamily: fonte.semi, fontSize: 17 },
         tabBarActiveTintColor: cor.carbono,
         tabBarInactiveTintColor: cor.suave,
         tabBarLabelStyle: { fontFamily: fonte.media, fontSize: 11.5, lineHeight: 16 },
-        tabBarStyle: { borderTopColor: cor.linha },
+        tabBarStyle: { borderTopColor: cor.linha, backgroundColor: cor.superficie },
         sceneStyle: { backgroundColor: cor.fundo },
       }}
     >

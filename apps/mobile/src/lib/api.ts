@@ -53,10 +53,10 @@ export async function aplicarSessao(s: Sessao | null) {
 
 const cabecalhosApp = { 'X-Cliente': 'app', 'X-Dispositivo': NOME_DISPOSITIVO };
 
-async function bruto(metodo: string, caminho: string, corpo?: unknown, comToken = true): Promise<Response> {
+async function bruto(metodo: string, caminho: string, corpo?: unknown, comToken = true, espera = corpo instanceof FormData ? 90_000 : 20_000): Promise<Response> {
   const ehForm = corpo instanceof FormData;
   const controle = new AbortController();
-  const limite = setTimeout(() => controle.abort(), ehForm ? 90_000 : 20_000) // fotos demoram mais no 4G;
+  const limite = setTimeout(() => controle.abort(), espera); // fotos e PDF demoram mais no 4G
   try {
     return await fetch(`${API_URL}${caminho}`, {
       method: metodo,
@@ -109,26 +109,31 @@ export function renovarSessao(): Promise<Sessao | null> {
   return renovando;
 }
 
-async function autenticada(metodo: string, caminho: string, corpo?: unknown): Promise<Response> {
+async function autenticada(metodo: string, caminho: string, corpo?: unknown, espera?: number): Promise<Response> {
   if (tokenAcesso && Date.now() > expiraEm - 30_000) await renovarSessao();
-  let r = await bruto(metodo, caminho, corpo);
+  let r = await bruto(metodo, caminho, corpo, true, espera);
   if (r.status === 401 && tokenAcesso) {
     const s = await renovarSessao();
-    if (s) r = await bruto(metodo, caminho, corpo);
+    if (s) r = await bruto(metodo, caminho, corpo, true, espera);
   }
   return r;
 }
 
 const requisicao = async <T>(metodo: string, caminho: string, corpo?: unknown) => lerResposta<T>(await autenticada(metodo, caminho, corpo));
 
-/** Converte para "data:image/...;base64,...", que serve tanto em <Image> quanto no HTML do PDF. */
+/** Converte para "data:image/...;base64,...", que serve em <Image> e para gravar em arquivo. */
 export const paraDataUri = (blob: Blob) =>
   new Promise<string>((ok, erro) => {
     const r = new FileReader();
     r.onload = () => ok(String(r.result));
-    r.onerror = () => erro(new Error('Não foi possível ler a imagem'));
+    r.onerror = () => erro(new Error('Não foi possível ler o arquivo'));
     r.readAsDataURL(blob);
   });
+
+async function baixar(caminho: string, espera?: number): Promise<string> {
+  const r = await autenticada('GET', caminho, undefined, espera);
+  return r.ok ? paraDataUri(await r.blob()) : lerResposta<never>(r);
+}
 
 export interface ArquivoLocal { uri: string; nome: string; tipo: string }
 
@@ -154,10 +159,9 @@ export const api = {
     return requisicao<T>(metodo, c, f);
   },
   /** Baixa uma imagem que exige login. */
-  baixarImagem: async (c: string): Promise<string> => {
-    const r = await autenticada('GET', c);
-    return r.ok ? paraDataUri(await r.blob()) : lerResposta<never>(r);
-  },
+  baixarImagem: (c: string) => baixar(c),
+  /** Um relatório com muitas fotos demora mais para gerar e baixar. */
+  baixarPdf: (c: string) => baixar(c, 90_000),
 };
 
 export const qs = (params: Record<string, string | number | undefined | null>) => {

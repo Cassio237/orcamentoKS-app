@@ -23,7 +23,7 @@ function Marca() {
         <path d="M9 8h14v16l-2.33-1.5L18.33 24 16 22.5 13.67 24l-2.34-1.5L9 24z" fill="#fff" />
         <path d="M12 13h8M12 17h5" stroke="#2340A0" strokeWidth="2" strokeLinecap="round" />
       </svg>
-      <span className="text-[17px] font-semibold tracking-tight [font-stretch:88%]">OrçamentoKS</span>
+      <span className="text-destaque font-semibold tracking-tight [font-stretch:88%]">OrçamentoKS</span>
     </div>
   );
 }
@@ -31,7 +31,7 @@ function Marca() {
 function AvisoEmail({ email }: { email: string }) {
   const [estado, setEstado] = useState<'pronto' | 'enviando' | 'enviado'>('pronto');
   return (
-    <div className="no-print mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-marca bg-marca/15 px-4 py-3 text-[15px]">
+    <div className="no-print mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-marca bg-marca/15 px-4 py-3 text-corpo">
       <p>
         Confirme seu e-mail <span className="font-medium">{email}</span> para conseguir recuperar a senha se precisar.
       </p>
@@ -70,22 +70,22 @@ export function Layout() {
   }
 
   return (
-    <div className="min-h-dvh lg:grid lg:grid-cols-[240px_1fr]">
-      <a href="#conteudo" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:bg-white focus:px-3 focus:py-2">
+    <div className="min-h-dvh lg:grid lg:grid-cols-[264px_1fr]">
+      <a href="#conteudo" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:bg-superficie focus:px-3 focus:py-2">
         Pular para o conteúdo
       </a>
 
       {/* Barra superior no celular */}
-      <div className="no-print sticky top-0 z-30 flex h-14 items-center justify-between bg-grafite px-4 text-white lg:hidden">
+      <div className="no-print sticky top-0 z-30 flex h-14 items-center justify-between bg-barra px-4 text-white lg:hidden">
         <Marca />
-        <button className="rounded p-2 hover:bg-white/10" onClick={() => setMenuAberto((v) => !v)} aria-label={menuAberto ? 'Fechar menu' : 'Abrir menu'} aria-expanded={menuAberto}>
+        <button className="rounded p-2 hover:bg-superficie/10" onClick={() => setMenuAberto((v) => !v)} aria-label={menuAberto ? 'Fechar menu' : 'Abrir menu'} aria-expanded={menuAberto}>
           {menuAberto ? <X className="size-5" /> : <Menu className="size-5" />}
         </button>
       </div>
 
       <aside
         className={cn(
-          'no-print fixed inset-x-0 top-14 bottom-0 z-20 flex-col bg-grafite text-white/85 lg:sticky lg:top-0 lg:flex lg:h-dvh',
+          'no-print fixed inset-x-0 top-14 bottom-0 z-20 flex-col bg-barra text-white/85 lg:sticky lg:top-0 lg:flex lg:h-dvh',
           menuAberto ? 'flex' : 'hidden',
         )}
       >
@@ -99,8 +99,8 @@ export function Layout() {
               to={para}
               className={({ isActive }) =>
                 cn(
-                  'relative flex items-center gap-3 rounded-md px-3 py-2.5 text-[15px] transition-colors hover:bg-white/8 hover:text-white',
-                  isActive && 'bg-white/10 font-medium text-white before:absolute before:top-2 before:bottom-2 before:-left-3 before:w-1 before:rounded-r before:bg-marca',
+                  'relative flex items-center gap-3 rounded-md px-3 py-2.5 text-corpo transition-colors hover:bg-superficie/8 hover:text-white',
+                  isActive && 'bg-superficie/10 font-medium text-white before:absolute before:top-2 before:bottom-2 before:-left-3 before:w-1 before:rounded-r before:bg-marca',
                 )
               }
             >
@@ -111,14 +111,14 @@ export function Layout() {
         </nav>
         <div className="mt-auto border-t border-white/10 px-5 py-4">
           <p className="truncate text-sm font-medium text-white">{empresa?.nome}</p>
-          <p className="truncate text-[13px] text-white/60">{usuario?.nome}</p>
-          <button onClick={sair} className="mt-3 inline-flex items-center gap-2 rounded text-[13px] text-white/70 hover:text-white">
+          <p className="truncate text-pequeno text-white/60">{usuario?.nome}</p>
+          <button onClick={sair} className="mt-3 inline-flex items-center gap-2 rounded text-pequeno text-white/70 hover:text-white">
             <LogOut className="size-4" aria-hidden /> Sair
           </button>
         </div>
       </aside>
 
-      <main id="conteudo" className="min-w-0 px-4 py-6 sm:px-8 lg:py-10">
+      <main id="conteudo" className="min-w-0 px-4 py-6 sm:px-8 lg:py-10 print:p-0">
         <div className="mx-auto max-w-[1200px]">
           {usuario && !usuario.emailVerificado && <AvisoEmail email={usuario.email} />}
           <Suspense fallback={<Carregando />}>

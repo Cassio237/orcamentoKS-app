@@ -1,0 +1,1 @@
+ALTER TABLE "empresas" ADD COLUMN "permitir_sem_estoque" boolean DEFAULT true NOT NULL;

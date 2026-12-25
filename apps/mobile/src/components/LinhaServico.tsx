@@ -1,10 +1,10 @@
 import { Text, View } from 'react-native';
-import { formatarMoeda, type Servico } from '@orcamentoks/shared';
+import { formatarCodigos, formatarMoeda, type Servico } from '@orcamentoks/shared';
 import { cor, fonte } from '@/lib/tema';
 import { Linha } from './ui';
 
 export function LinhaServico({ servico: s, onPress }: { servico: Servico; onPress: () => void }) {
-  const codigos = [s.codigo, s.codigoExterno].filter(Boolean).join('   ');
+  const codigos = formatarCodigos(s);
   return (
     <Linha rotulo={`${s.nome}, ${formatarMoeda(s.precoBase)}`} onPress={onPress}>
       <View style={{ flex: 1, gap: 2 }}>

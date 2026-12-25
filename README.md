@@ -4,13 +4,14 @@ Sistema de orçamentos para empresas de serviço: monte o orçamento com serviç
 
 ## O que tem
 
-- **Orçamentos**: numeração automática por empresa, serviços com peças, desconto em % ou R$, validade, forma de pagamento, observações, duplicar, imprimir/PDF.
+- **Orçamentos**: numeração automática por empresa, serviços com peças, desconto em % ou R$, validade, forma de pagamento, observações, duplicar, baixar ou imprimir o PDF (gerado pela API em `apps/api/src/lib/pdf.ts`, igual no site e no app).
 - **Status**: Rascunho → Enviado → Aprovado → Concluído (ou Recusado).
   - **Aprovar** reserva as peças vinculadas ao estoque (e bloqueia se faltar).
   - **Concluir** dá baixa no estoque.
   - Sair de Aprovado devolve a reserva. Aprovados e concluídos não podem ser editados nem excluídos.
 - **Clientes**: cadastro com validação de CPF/CNPJ; o orçamento guarda uma cópia dos dados do cliente, então excluir um cliente não estraga orçamentos antigos.
 - **Estoque**: preço, unidade, quantidade em estoque, reservada e disponível; ajustes de entrada/saída e histórico de movimentações.
+- **Importar planilha** (peças e serviços): `.csv` ou `.xlsx` com as colunas código, descrição e preço. O código vai para o código externo; se ele já existir, atualiza a descrição e o preço. Em peças, a coluna opcional quantidade define o saldo em estoque (a diferença fica no histórico).
 - **Empresa e equipe**: dados e logo que aparecem no orçamento impresso, validade e observações padrão, usuários administradores e membros.
 - **Conta**: a mesma conta funciona no site e no app; recuperação de senha e confirmação por e-mail; lista de dispositivos conectados, com opção de desconectar um ou todos.
 
@@ -99,9 +100,10 @@ Rotas autenticadas pedem `Authorization: Bearer <token de acesso>`.
 | `POST /auth/esqueci-senha`, `POST /auth/redefinir-senha` | Recuperação de senha por e-mail |
 | `POST /auth/confirmar-email`, `POST /auth/reenviar-confirmacao` | Confirmação de e-mail |
 | `GET /auth/me`, `POST /auth/me/senha` | Conta atual |
-| `GET/PUT /empresa`, `PUT/DELETE /empresa/logo` | Dados e logo da empresa |
+| `GET/PUT /empresa`, `PUT /empresa/cores`, `PUT/DELETE /empresa/logo` | Dados, cores do documento e logo da empresa |
 | `/usuarios` | Equipe (só admin) |
 | `/clientes`, `/estoque`, `/orcamentos` | Cadastros e orçamentos |
+| `POST /estoque/importar`, `POST /servicos/importar` | Planilha CSV/XLSX (multipart, campo `arquivo`); `?simular=1` só confere |
 | `GET /arquivos/...` | Entrega das logos |
 
 ## App mobile

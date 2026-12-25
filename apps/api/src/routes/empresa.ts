@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { eq } from 'drizzle-orm';
-import { LOGO_MAX_BYTES, empresaSchema } from '@orcamentoks/shared';
+import { LOGO_MAX_BYTES, coresSchema, empresaSchema } from '@orcamentoks/shared';
 import { db } from '../db';
 import { empresas } from '../db/schema';
 import { naoEncontrado } from '../lib/erros';
@@ -21,6 +21,12 @@ export async function rotasEmpresa(app: FastifyInstance) {
   app.put('/', { preHandler: app.exigirAdmin }, async (req) => {
     const dados = empresaSchema.parse(req.body);
     const [e] = await db.update(empresas).set(dados).where(eq(empresas.id, req.usuario.empresaId)).returning();
+    return empresaDto(e!);
+  });
+
+  /** Cores do orçamento e do relatório técnico, na tela e no PDF. */
+  app.put('/cores', { preHandler: app.exigirAdmin }, async (req) => {
+    const [e] = await db.update(empresas).set(coresSchema.parse(req.body)).where(eq(empresas.id, req.usuario.empresaId)).returning();
     return empresaDto(e!);
   });
 

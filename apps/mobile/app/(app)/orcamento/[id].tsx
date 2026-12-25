@@ -1,23 +1,24 @@
-import { useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import {
   STATUS_BLOQUEADOS,
   STATUS_LABEL,
   TRANSICOES,
+  formatarCodigos,
   formatarCpfCnpj,
   formatarMoeda,
+  orientacaoFalta,
+  textoFalta,
   totalLinha,
   type StatusOrcamento,
 } from '@orcamentoks/shared';
 import { useAuth } from '@/lib/auth';
-import { useDuplicar, useExcluirOrcamento, useMudarStatus, useOrcamento } from '@/lib/consultas';
+import { useDuplicar, useExcluirOrcamento, useFaltas, useMudarStatus, useOrcamento } from '@/lib/consultas';
 import { avisar } from '@/lib/avisos';
-import { mensagemErro } from '@/lib/api';
-import { compartilharPdf, imprimir } from '@/lib/pdf';
 import { formatarData, formatarQtd } from '@/lib/utils';
-import { cor, fonte } from '@/lib/tema';
+import { cor, fonte, criarEstilos } from '@/lib/tema';
 import { Botao, BotaoIcone, Carregando, Secao, SeloStatus, T, Vazio } from '@/components/ui';
+import { BotaoCores, BotoesPdf } from '@/components/BotoesPdf';
 import { Tela } from '@/components/Tela';
 
 const acaoStatus: Record<StatusOrcamento, { rotulo: string; dica?: string }> = {
@@ -35,26 +36,27 @@ export default function OrcamentoDetalhe() {
   const mudarStatus = useMudarStatus();
   const duplicar = useDuplicar();
   const excluir = useExcluirOrcamento();
-  const [gerandoPdf, setGerandoPdf] = useState(false);
+  const faltas = useFaltas(id);
 
   if (q.isLoading) return <Carregando />;
   if (!q.data || !empresa) return <View style={{ padding: 16 }}><Vazio titulo="Orçamento não encontrado" /></View>;
   const o = q.data;
   const bloqueado = STATUS_BLOQUEADOS.includes(o.status);
 
-  const pdf = async () => {
-    setGerandoPdf(true);
-    try {
-      await compartilharPdf(o, empresa);
-    } catch (e) {
-      avisar.erro(`Não foi possível gerar o PDF: ${mensagemErro(e)}`);
-    } finally {
-      setGerandoPdf(false);
-    }
-  };
-
-  const mudar = (s: StatusOrcamento) => {
+  const mudar = async (s: StatusOrcamento) => {
     const executar = () => mudarStatus.mutate({ id: o.id, status: s }, { onSuccess: () => avisar.ok(`Status alterado para ${STATUS_LABEL[s]}`) });
+    // Aprovar e concluir mexem no estoque: se faltar peça, avisa antes. Quando a empresa não permite, a API recusa e explica.
+    if (s === 'APROVADO' || s === 'CONCLUIDO') {
+      const { data } = await faltas.refetch();
+      if (data?.itens.length && (s === 'CONCLUIDO' || data.permitirSemEstoque)) {
+        const verbo = s === 'CONCLUIDO' ? 'Concluir' : 'Aprovar';
+        Alert.alert(`${verbo} sem estoque suficiente?`, `${data.itens.map(textoFalta).join('\n')}\n\nO estoque ficará negativo até a reposição.`, [
+          { text: 'Cancelar', style: 'cancel' },
+          { text: `${verbo} assim mesmo`, onPress: executar },
+        ]);
+        return;
+      }
+    }
     const dica = acaoStatus[s].dica;
     if (dica) Alert.alert(`${acaoStatus[s].rotulo}?`, dica, [{ text: 'Cancelar', style: 'cancel' }, { text: acaoStatus[s].rotulo, onPress: executar }]);
     else executar();
@@ -80,13 +82,8 @@ export default function OrcamentoDetalhe() {
       />
       <Tela
         atualizando={q.isRefetching}
-        aoAtualizar={q.refetch}
-        rodape={
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Botao titulo="Enviar PDF" icone="share-2" onPress={pdf} carregando={gerandoPdf} style={{ flex: 1 }} />
-            <Botao titulo="Imprimir" icone="printer" variante="secundario" onPress={() => imprimir(o, empresa).catch((e) => avisar.erro(mensagemErro(e)))} />
-          </View>
-        }
+        aoAtualizar={() => { q.refetch(); faltas.refetch(); }}
+        rodape={<BotoesPdf tipo="orcamento" orcamento={o} />}
       >
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           <SeloStatus status={o.status} />
@@ -107,7 +104,7 @@ export default function OrcamentoDetalhe() {
                   variante={s === 'APROVADO' || s === 'CONCLUIDO' ? 'primario' : 'secundario'}
                   carregando={mudarStatus.isPending && mudarStatus.variables?.status === s}
                   disabled={mudarStatus.isPending}
-                  onPress={() => mudar(s)}
+                  onPress={() => void mudar(s)}
                 />
               ))}
             </View>
@@ -115,23 +112,36 @@ export default function OrcamentoDetalhe() {
           </Secao>
         )}
 
+        {!!faltas.data?.itens.length && (
+          <View accessibilityRole="alert" style={e.falta}>
+            <T style={{ fontFamily: fonte.semi }}>Peças acima do estoque</T>
+            {faltas.data.itens.map((f) => <T key={f.itemEstoqueId}>• {textoFalta(f)}</T>)}
+            <T v="pequeno">{orientacaoFalta(o.status, faltas.data.permitirSemEstoque)}</T>
+          </View>
+        )}
+
         <Secao titulo="Cliente">
           <View style={{ gap: 2 }}>
             <T style={{ fontFamily: fonte.media }}>{o.cliente.razaoSocial}</T>
             <T v="pequeno">{[formatarCpfCnpj(o.cliente.cpfCnpj), o.cliente.telefone, o.cliente.email].filter(Boolean).join('   ')}</T>
             {!!o.cliente.endereco && <T v="pequeno">{o.cliente.endereco}</T>}
-            {!!o.codigoCliente && <T v="pequeno">Código: {o.codigoCliente}</T>}
           </View>
         </Secao>
+
+        {!!o.codigoCliente && (
+          <Secao titulo="Informações adicionais">
+            <T>{o.codigoCliente}</T>
+          </Secao>
+        )}
 
         <Secao titulo="Serviços e peças">
           {o.itens.map((i, n) => (
             <View key={i.id} style={[e.item, n > 0 && { borderTopWidth: 1, borderTopColor: cor.linha, paddingTop: 12 }]}>
               <View style={e.itemTopo}>
-                <T style={{ flex: 1 }}>
-                  {!!i.tipo && <Text style={{ fontFamily: fonte.semi }}>{i.tipo}: </Text>}
-                  {i.descricao}
-                </T>
+                <View style={{ flex: 1 }}>
+                  <RotuloLinha rotulo="Serviço" codigos={formatarCodigos(i)} />
+                  <T>{i.descricao}</T>
+                </View>
                 <Text style={e.valor}>{formatarMoeda(i.valorTotal)}</Text>
               </View>
               {i.valorUnitario > 0 && (
@@ -141,7 +151,10 @@ export default function OrcamentoDetalhe() {
               )}
               {i.pecas.map((p) => (
                 <View key={p.id} style={e.peca}>
-                  <T v="pequeno" style={{ flex: 1 }}>{p.nome}</T>
+                  <View style={{ flex: 1 }}>
+                    <RotuloLinha rotulo="Peça" codigos={formatarCodigos(p)} />
+                    <T v="pequeno">{p.nome}</T>
+                  </View>
                   <T v="pequeno" style={fonte.numeros}>
                     {formatarQtd(p.quantidade)} × {formatarMoeda(p.valorUnitario)}
                   </T>
@@ -182,6 +195,7 @@ export default function OrcamentoDetalhe() {
         )}
 
         <Botao titulo="Relatório técnico" icone="clipboard" variante="secundario" onPress={() => router.push({ pathname: '/orcamento/relatorio', params: { id: o.id } })} />
+        <BotaoCores />
         <View style={{ flexDirection: 'row', gap: 8 }}>
           {!bloqueado && <Botao titulo="Editar" icone="edit-2" variante="secundario" style={{ flex: 1 }} onPress={() => router.push({ pathname: '/orcamento/editar', params: { id: o.id } })} />}
           <Botao
@@ -207,7 +221,19 @@ export default function OrcamentoDetalhe() {
   );
 }
 
-const e = StyleSheet.create({
+/** Primeira linha de cada serviço ou peça: o que é e os códigos. A descrição vem embaixo. */
+function RotuloLinha({ rotulo, codigos }: { rotulo: 'Serviço' | 'Peça'; codigos: string }) {
+  return (
+    <T v="pequeno">
+      <Text style={{ fontFamily: fonte.semi, color: cor.texto }}>{rotulo}</Text>
+      {codigos ? `  ${codigos}` : ''}
+    </T>
+  );
+}
+
+const e = criarEstilos(() =>
+  StyleSheet.create({
+  falta: { backgroundColor: 'rgba(245,200,66,.15)', borderWidth: 1, borderColor: cor.marca, borderRadius: 8, padding: 14, gap: 4 },
   datas: { fontFamily: fonte.regular, fontSize: 13, color: cor.suave, ...fonte.numeros },
   item: { gap: 6 },
   itemTopo: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
@@ -217,4 +243,5 @@ const e = StyleSheet.create({
   linhaTotal: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
   valorSuave: { fontFamily: fonte.regular, fontSize: 14, color: cor.texto, ...fonte.numeros },
   total: { fontFamily: fonte.semi, fontSize: 22, color: cor.carbono, ...fonte.numeros },
-});
+  }),
+);

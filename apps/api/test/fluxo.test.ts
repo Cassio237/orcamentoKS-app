@@ -174,7 +174,7 @@ describe('orçamentos e estoque', () => {
       validade: '',
       cliente: { cpfCnpj: '529.982.247-25', razaoSocial: 'João', endereco: 'Rua A', telefone: '', email: '' },
       salvarCliente: true,
-      itens: [{ tipo: 'Manutenção', descricao: 'Troca', valorUnitario: 100, quantidade: 1, pecas: [{ nome: 'Rolamento', itemEstoqueId: itemId, valorUnitario: 10, quantidade: 4 }] }],
+      itens: [{ descricao: 'Troca', valorUnitario: 100, quantidade: 1, pecas: [{ nome: 'Rolamento', itemEstoqueId: itemId, valorUnitario: 10, quantidade: 4 }] }],
       descontoValor: 10,
       descontoTipo: 'PERCENTUAL',
       formaPagamento: 'PIX',
@@ -192,7 +192,12 @@ describe('orçamentos e estoque', () => {
     expect((await a.req('GET', '/orcamentos/nao-e-uuid')).status).toBe(404);
   });
 
-  it('aprovar reserva, falta de estoque bloqueia, concluir dá baixa', async () => {
+  it('aprovar reserva, falta de estoque bloqueia se a empresa não permitir, concluir dá baixa', async () => {
+    const empresa = (await a.req('GET', '/empresa')).json;
+    expect(empresa.permitirSemEstoque).toBe(true); // padrão de toda conta nova
+    expect((await a.req('PUT', '/empresa', { ...empresa, permitirSemEstoque: false })).json.permitirSemEstoque).toBe(false);
+    const { permitirSemEstoque: _, ...appAntigo } = empresa;
+    expect((await a.req('PUT', '/empresa', appAntigo)).json.permitirSemEstoque).toBe(false); // não enviado: mantém
     expect((await a.req('PATCH', `/orcamentos/${orcId}/status`, { status: 'APROVADO' })).status).toBe(200);
     expect((await a.req('GET', `/estoque/${itemId}`)).json.quantidadeDisponivel).toBe(1);
     expect((await a.req('DELETE', `/orcamentos/${orcId}`)).status).toBe(409);

@@ -7,7 +7,7 @@ import { api, qs } from '@/lib/api';
 import { useResumo } from '@/lib/consultas';
 import { useDebounce } from '@/hooks';
 import { formatarData } from '@/lib/utils';
-import { cor, fonte } from '@/lib/tema';
+import { cor, fonte, criarEstilos } from '@/lib/tema';
 import { Busca, Carregando, Linha, SeloStatus, Vazio, Botao } from '@/components/ui';
 import { BotaoNovo } from '@/components/BotaoNovo';
 
@@ -100,8 +100,9 @@ export default function Orcamentos() {
   );
 }
 
-const e = StyleSheet.create({
-  filtro: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 13, height: 36, borderRadius: 18, backgroundColor: cor.branco, borderWidth: 1, borderColor: cor.linha },
+const e = criarEstilos(() =>
+  StyleSheet.create({
+  filtro: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 13, height: 36, borderRadius: 18, backgroundColor: cor.superficie, borderWidth: 1, borderColor: cor.linha },
   filtroAtivo: { backgroundColor: cor.grafite, borderColor: cor.grafite },
   filtroTexto: { fontFamily: fonte.media, fontSize: 14, color: cor.texto },
   filtroQtd: { fontFamily: fonte.regular, fontSize: 13, color: cor.suave, ...fonte.numeros },
@@ -112,4 +113,5 @@ const e = StyleSheet.create({
   cliente: { fontFamily: fonte.media, fontSize: 16, color: cor.texto },
   doc: { fontFamily: fonte.regular, fontSize: 13, color: cor.suave, ...fonte.numeros },
   total: { fontFamily: fonte.semi, fontSize: 16, color: cor.texto, ...fonte.numeros },
-});
+  }),
+);

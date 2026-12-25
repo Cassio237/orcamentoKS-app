@@ -4,7 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Link } from 'react-router';
 import { toast } from 'sonner';
 import { History, ImagePlus, Pencil, Plus, Trash2 } from 'lucide-react';
-import { ajusteEstoqueSchema, formatarMoeda, itemEstoqueSchema, type ItemEstoque, type ItemEstoqueInput } from '@orcamentoks/shared';
+import { ajusteEstoqueSchema, formatarCodigos, formatarMoeda, itemEstoqueSchema, type ItemEstoque, type ItemEstoqueInput } from '@orcamentoks/shared';
 import type { z } from 'zod';
 import { useAjustarEstoque, useEstoque, useExcluirItemEstoque, useFotoItemEstoque, useMovimentacoes, useSalvarItemEstoque, type Movimentacao } from '@/lib/consultas';
 import { mensagemErro, urlArquivo } from '@/lib/api';
@@ -16,6 +16,7 @@ import { cn, formatarQtd } from '@/lib/utils';
 import { Botao } from '@/components/ui/botao';
 import { Campo, Input, Textarea } from '@/components/ui/campos';
 import { Confirmar, Dialogo } from '@/components/ui/dialogo';
+import { ImportarPlanilha } from '@/components/ImportarPlanilha';
 import { Miniatura } from '@/components/ui/miniatura';
 import { Busca, Cabecalho, Carregando, Paginacao, Tabela, Vazio } from '@/components/ui/diversos';
 
@@ -33,6 +34,7 @@ export function Estoque() {
   return (
     <>
       <Cabecalho titulo="Estoque" descricao="Peças aprovadas em orçamentos ficam reservadas; ao concluir o serviço, saem do estoque.">
+        <ImportarPlanilha tipo="peca" />
         <Botao onClick={() => setEditando('novo')}>
           <Plus className="size-4" aria-hidden /> Novo item
         </Botao>
@@ -69,7 +71,7 @@ export function Estoque() {
                       <Miniatura foto={i.foto} />
                       <div className="min-w-0">
                         <span className="block font-medium">{i.nome}</span>
-                        {(i.codigo || i.codigoExterno) && <span className="text-[13px] text-suave">{[i.codigo, i.codigoExterno].filter(Boolean).join(' · ')}</span>}
+                        <span className="text-pequeno text-suave">{formatarCodigos(i)}</span>
                       </div>
                     </div>
                   </td>
@@ -118,7 +120,7 @@ function FormItem({ item, aoFechar }: { item?: ItemEstoque; aoFechar: () => void
   const f = useForm<ItemEstoqueInput>({
     resolver: zodResolver(itemEstoqueSchema),
     defaultValues: item
-      ? { nome: item.nome, codigo: item.codigo, codigoExterno: item.codigoExterno, informacoes: item.informacoes, unidade: item.unidade, precoUnitario: item.precoUnitario, quantidadeEstoque: item.quantidadeEstoque }
+      ? { nome: item.nome, codigo: item.codigo, codigoExterno: item.codigoExterno, informacoes: item.informacoes, unidade: item.unidade, precoUnitario: item.precoUnitario, quantidadeEstoque: 0 /* ignorada na edição; pode estar negativa */ }
       : { nome: '', codigo: '', codigoExterno: '', informacoes: '', unidade: 'UN', precoUnitario: '', quantidadeEstoque: 0 },
   });
   const e = f.formState.errors;
@@ -144,7 +146,7 @@ function FormItem({ item, aoFechar }: { item?: ItemEstoque; aoFechar: () => void
         <Campo rotulo="Nome" erro={e.nome?.message} className="sm:col-span-6">
           {(p) => <Input {...p} autoFocus {...f.register('nome')} />}
         </Campo>
-        <Campo rotulo="Código" erro={e.codigo?.message} className="sm:col-span-3">
+        <Campo rotulo="Código interno" erro={e.codigo?.message} dica={item ? undefined : 'Vazio: gerado automaticamente'} className="sm:col-span-3">
           {(p) => <Input {...p} {...f.register('codigo')} />}
         </Campo>
         <Campo rotulo="Código externo" erro={e.codigoExterno?.message} dica="Do fabricante ou fornecedor" className="sm:col-span-3">

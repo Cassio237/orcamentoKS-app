@@ -69,7 +69,7 @@ function Formulario({ servico }: { servico?: Servico }) {
         <Secao>
           {campo('nome', 'Nome')}
           {campo('precoBase', 'Preço base (R$)', { keyboardType: 'decimal-pad' })}
-          {campo('codigo', 'Código (opcional)', { autoCapitalize: 'characters' })}
+          {campo('codigo', 'Código interno', { autoCapitalize: 'characters', dica: servico ? undefined : 'Deixe vazio para gerar automaticamente' })}
           {campo('codigoExterno', 'Código externo (opcional)', { autoCapitalize: 'characters' })}
         </Secao>
       </Tela>

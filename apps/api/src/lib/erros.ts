@@ -14,6 +14,7 @@ export class AppError extends Error {
 }
 
 export const naoEncontrado = (o = 'Registro') => new AppError(404, `${o} não encontrado`);
+export const codigoObrigatorio = () => new AppError(400, 'Dados inválidos', { codigo: 'Informe o código interno' });
 export const conflito = (msg: string) => new AppError(409, msg);
 export const proibido = (msg = 'Você não tem permissão para isso') => new AppError(403, msg);
 

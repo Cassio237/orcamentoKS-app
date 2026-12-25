@@ -5,7 +5,7 @@ export default function AppLayout() {
   return (
     <Stack
       screenOptions={{
-        headerStyle: { backgroundColor: cor.grafite },
+        headerStyle: { backgroundColor: cor.barra },
         headerTintColor: cor.branco,
         headerTitleStyle: { fontFamily: fonte.semi, fontSize: 17 },
         headerBackButtonDisplayMode: 'minimal',
@@ -16,6 +16,7 @@ export default function AppLayout() {
       <Stack.Screen name="orcamento/[id]" options={{ title: 'Orçamento' }} />
       <Stack.Screen name="orcamento/editar" options={{ title: 'Orçamento' }} />
       <Stack.Screen name="orcamento/relatorio" options={{ title: 'Relatório técnico' }} />
+      <Stack.Screen name="orcamento/cores" options={{ title: 'Cores do documento' }} />
       <Stack.Screen name="cliente/editar" options={{ title: 'Cliente', presentation: 'modal' }} />
       <Stack.Screen name="estoque/[id]" options={{ title: 'Item do estoque' }} />
       <Stack.Screen name="estoque/editar" options={{ title: 'Item do estoque', presentation: 'modal' }} />

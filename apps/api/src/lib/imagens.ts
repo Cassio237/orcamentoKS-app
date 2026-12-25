@@ -28,3 +28,6 @@ export async function removerArquivos(log: FastifyBaseLogger, ...chaves: (string
     if (chave) await armazenamento.remover(chave).catch((err) => log.warn(err, 'Falha ao remover arquivo'));
   }
 }
+
+/** A logo para o PDF. Se faltar ou o armazenamento falhar, o documento sai sem ela. */
+export const lerLogo = async (chave: string | null) => (chave ? ((await armazenamento.ler(chave).catch(() => null))?.dados ?? null) : null);

@@ -59,7 +59,7 @@ export function Clientes() {
                 <tr key={c.id}>
                   <td>
                     <span className="block font-medium">{c.razaoSocial}</span>
-                    {c.endereco && <span className="text-[13px] text-suave">{c.endereco}</span>}
+                    {c.endereco && <span className="text-pequeno text-suave">{c.endereco}</span>}
                   </td>
                   <td className="num">{formatarCpfCnpj(c.cpfCnpj)}</td>
                   <td className="num">{c.telefone || '—'}</td>

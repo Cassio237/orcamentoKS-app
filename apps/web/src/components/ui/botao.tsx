@@ -6,15 +6,15 @@ type Variante = 'primario' | 'secundario' | 'fantasma' | 'perigo';
 type Tamanho = 'md' | 'sm' | 'icone';
 
 const variantes: Record<Variante, string> = {
-  primario: 'bg-carbono text-white hover:bg-carbono-escuro shadow-[inset_0_-2px_0_rgba(0,0,0,.18)]',
-  secundario: 'bg-white text-texto border border-linha hover:border-suave',
-  fantasma: 'text-suave hover:text-texto hover:bg-black/5',
-  perigo: 'bg-perigo text-white hover:brightness-95',
+  primario: 'bg-carbono text-sobre-cor hover:bg-carbono-escuro shadow-[inset_0_-2px_0_rgba(0,0,0,.18)]',
+  secundario: 'bg-superficie text-texto border border-linha hover:border-suave',
+  fantasma: 'text-suave hover:text-texto hover:bg-texto/8',
+  perigo: 'bg-perigo text-sobre-cor hover:brightness-95',
 };
 const tamanhos: Record<Tamanho, string> = {
-  md: 'h-10 px-4 text-[15px] gap-2',
-  sm: 'h-8 px-3 text-sm gap-1.5',
-  icone: 'h-9 w-9 justify-center',
+  md: 'h-11 px-5 text-corpo gap-2',
+  sm: 'h-9 px-3.5 text-sm gap-1.5',
+  icone: 'size-10 justify-center',
 };
 
 export interface BotaoProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -37,7 +37,7 @@ export const Botao = forwardRef<HTMLButtonElement, BotaoProps>(
       )}
       {...props}
     >
-      {carregando && <Loader2 className="size-4 animate-spin" aria-hidden />}
+      {carregando && <Loader2 className="size-[18px] animate-spin" aria-hidden />}
       {children}
     </button>
   ),

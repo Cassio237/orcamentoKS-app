@@ -7,8 +7,9 @@ import { Feather } from '@expo/vector-icons';
 import { api, API_URL, mensagemErro, urlArquivo } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { avisar } from '@/lib/avisos';
-import { cor, fonte } from '@/lib/tema';
-import { Secao, T } from '@/components/ui';
+import { cor, fonte, criarEstilos } from '@/lib/tema';
+import { Secao, Segmentos, T } from '@/components/ui';
+import { useTema, type PreferenciaTema } from '@/lib/temaApp';
 import { Tela } from '@/components/Tela';
 
 function Item({ icone, titulo, para, onPress, perigo }: { icone: keyof typeof Feather.glyphMap; titulo: string; para?: Href; onPress?: () => void; perigo?: boolean }) {
@@ -23,6 +24,7 @@ function Item({ icone, titulo, para, onPress, perigo }: { icone: keyof typeof Fe
 
 export default function Mais() {
   const { usuario, empresa, sair } = useAuth();
+  const tema = useTema();
   const [reenviado, setReenviado] = useState(false);
   if (!usuario || !empresa) return null;
 
@@ -67,9 +69,21 @@ export default function Mais() {
       )}
 
       <Secao style={{ padding: 0, gap: 0, overflow: 'hidden' }}>
-        <Item icone="briefcase" titulo="Dados da empresa e logo" para="/empresa" />
+        <Item icone="briefcase" titulo="Empresa, logo e regras de estoque" para="/empresa" />
         <Item icone="smartphone" titulo="Dispositivos conectados" para="/dispositivos" />
         <Item icone="lock" titulo="Alterar senha" para="/senha" />
+      </Secao>
+      <Secao titulo="Aparência">
+        <Segmentos<PreferenciaTema>
+          rotulo="Tema"
+          valor={tema.preferencia}
+          aoMudar={tema.definir}
+          opcoes={[
+            { valor: 'sistema', rotulo: 'Do aparelho' },
+            { valor: 'claro', rotulo: 'Claro' },
+            { valor: 'escuro', rotulo: 'Escuro' },
+          ]}
+        />
       </Secao>
       {usuario.papel === 'ADMIN' && <T v="pequeno">A equipe (adicionar e remover pessoas) é gerenciada pelo site.</T>}
 
@@ -85,11 +99,13 @@ export default function Mais() {
   );
 }
 
-const e = StyleSheet.create({
-  cabecalho: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: cor.branco, borderRadius: 8, borderWidth: 1, borderColor: cor.linha, padding: 14 },
+const e = criarEstilos(() =>
+  StyleSheet.create({
+  cabecalho: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: cor.superficie, borderRadius: 8, borderWidth: 1, borderColor: cor.linha, padding: 14 },
   logo: { width: 56, height: 56, borderRadius: 6 },
   semLogo: { borderWidth: 1, borderStyle: 'dashed', borderColor: cor.linha, alignItems: 'center', justifyContent: 'center' },
   aviso: { backgroundColor: 'rgba(245,200,66,.15)', borderWidth: 1, borderColor: cor.marca, borderRadius: 8, padding: 14, gap: 8 },
   item: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, minHeight: 54, borderBottomWidth: 1, borderBottomColor: cor.linha },
   itemTexto: { flex: 1, fontFamily: fonte.media, fontSize: 16, color: cor.texto },
-});
+  }),
+);

@@ -34,7 +34,7 @@ function Formulario({ item }: { item?: ItemEstoque }) {
   const uriFoto = foto === undefined ? urlArquivo(item?.foto) : foto?.uri;
   const f = useForm<Form>({
     defaultValues: item
-      ? { nome: item.nome, codigo: item.codigo, codigoExterno: item.codigoExterno, informacoes: item.informacoes, unidade: item.unidade, precoUnitario: numeroParaCampo(item.precoUnitario), quantidadeEstoque: numeroParaCampo(item.quantidadeEstoque) }
+      ? { nome: item.nome, codigo: item.codigo, codigoExterno: item.codigoExterno, informacoes: item.informacoes, unidade: item.unidade, precoUnitario: numeroParaCampo(item.precoUnitario), quantidadeEstoque: '0' /* ignorada na edição; pode estar negativa */ }
       : { nome: '', codigo: '', codigoExterno: '', informacoes: '', unidade: 'UN', precoUnitario: '', quantidadeEstoque: '0' },
   });
 
@@ -90,7 +90,7 @@ function Formulario({ item }: { item?: ItemEstoque }) {
         </Secao>
         <Secao>
           {campo('nome', 'Nome')}
-          {campo('codigo', 'Código (opcional)', { autoCapitalize: 'characters' })}
+          {campo('codigo', 'Código interno', { autoCapitalize: 'characters', dica: item ? undefined : 'Deixe vazio para gerar automaticamente' })}
           {campo('codigoExterno', 'Código externo (opcional)', { autoCapitalize: 'characters', dica: 'Do fabricante ou fornecedor' })}
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <View style={{ flex: 1, minWidth: 0 }}>{campo('precoUnitario', 'Preço unitário (R$)', { keyboardType: 'decimal-pad' })}</View>

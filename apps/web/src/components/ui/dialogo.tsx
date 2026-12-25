@@ -20,7 +20,7 @@ export function Dialogo({ aberto, aoMudar, titulo, descricao, largura = 'md', ch
         <D.Overlay className="fixed inset-0 z-40 bg-grafite/50 data-[state=open]:animate-[fade_120ms_ease-out]" />
         <D.Content
           className={cn(
-            'fixed top-[6vh] left-1/2 z-50 max-h-[88vh] w-[calc(100vw-1.5rem)] -translate-x-1/2 overflow-y-auto rounded-lg bg-white p-6 shadow-[0_24px_60px_-12px_rgba(34,38,44,.45)] focus:outline-none',
+            'fixed top-[6vh] left-1/2 z-50 max-h-[88vh] w-[calc(100vw-1.5rem)] -translate-x-1/2 overflow-y-auto rounded-lg bg-superficie p-6 shadow-[0_24px_60px_-12px_rgba(34,38,44,.45)] focus:outline-none',
             { sm: 'max-w-md', md: 'max-w-xl', lg: 'max-w-3xl' }[largura],
           )}
         >
@@ -53,17 +53,20 @@ interface ConfirmarProps {
   descricao: string;
   acao: string;
   carregando?: boolean;
+  variante?: 'perigo' | 'primario';
   aoConfirmar: () => void;
+  children?: ReactNode;
 }
 
-export function Confirmar({ aberto, aoMudar, titulo, descricao, acao, carregando, aoConfirmar }: ConfirmarProps) {
+export function Confirmar({ aberto, aoMudar, titulo, descricao, acao, carregando, variante = 'perigo', aoConfirmar, children }: ConfirmarProps) {
   return (
     <Dialogo aberto={aberto} aoMudar={aoMudar} titulo={titulo} descricao={descricao} largura="sm">
+      {children}
       <div className="flex justify-end gap-2">
         <Botao variante="secundario" onClick={() => aoMudar(false)}>
           Cancelar
         </Botao>
-        <Botao variante="perigo" carregando={carregando} onClick={aoConfirmar}>
+        <Botao variante={variante} carregando={carregando} onClick={aoConfirmar}>
           {acao}
         </Botao>
       </div>

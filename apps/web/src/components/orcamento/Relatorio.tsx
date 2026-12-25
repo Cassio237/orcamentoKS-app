@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { toast } from 'sonner';
 import { ArrowLeft, ArrowRight, ImageOff, ImagePlus, Loader2, Trash2 } from 'lucide-react';
 import { RELATORIO_MAX_FOTOS, type Orcamento, type RelatorioFoto, type RelatorioTecnico } from '@orcamentoks/shared';
@@ -7,22 +7,23 @@ import { useAlterarRelatorio, useArquivo, useRelatorio } from '@/lib/consultas';
 import { prepararFoto } from '@/lib/imagem';
 import { cn } from '@/lib/utils';
 import { useUrlBlob } from '@/hooks/useUrlBlob';
-import { useAuth } from '@/lib/auth';
 import { Botao } from '@/components/ui/botao';
 import { Campo, Input, Textarea } from '@/components/ui/campos';
 import { Confirmar } from '@/components/ui/dialogo';
 import { Carregando, Vazio } from '@/components/ui/diversos';
-import { TopoFolha, estiloFolha } from './Folha';
 
-/** Aba "Relatório técnico": na tela é um formulário; na impressão sai como documento. */
-export function Relatorio({ orcamento }: { orcamento: Orcamento }) {
+/** Salva o que ainda está só na tela. */
+type SalvarRef = Ref<() => Promise<unknown>>;
+
+/** Aba "Relatório técnico": o formulário. O documento é o PDF gerado pela API. */
+export function Relatorio({ orcamento, salvarRef }: { orcamento: Orcamento; salvarRef: SalvarRef }) {
   const q = useRelatorio(orcamento.id);
   if (q.isLoading) return <Carregando />;
   if (!q.data) return <Vazio titulo="Não foi possível abrir o relatório" acao={<Botao onClick={() => q.refetch()}>Tentar de novo</Botao>} />;
-  return <Editor orcamento={orcamento} relatorio={q.data} />;
+  return <Editor orcamento={orcamento} relatorio={q.data} salvarRef={salvarRef} />;
 }
 
-function Editor({ orcamento, relatorio }: { orcamento: Orcamento; relatorio: RelatorioTecnico }) {
+function Editor({ orcamento, relatorio, salvarRef }: { orcamento: Orcamento; relatorio: RelatorioTecnico; salvarRef: SalvarRef }) {
   const alterar = useAlterarRelatorio(orcamento.id);
   const [descricao, setDescricao] = useState(relatorio.descricao);
   const [enviando, setEnviando] = useState<{ atual: number; total: number } | null>(null);
@@ -31,6 +32,13 @@ function Editor({ orcamento, relatorio }: { orcamento: Orcamento; relatorio: Rel
   const { fotos } = relatorio;
   const alterado = descricao.trim() !== relatorio.descricao;
   const vagas = RELATORIO_MAX_FOTOS - fotos.length;
+
+  // Clicar em "Baixar PDF" tira o foco da legenda e começa a salvá-la: o PDF espera terminar
+  const legendaSalvando = useRef<Promise<unknown>>(undefined);
+  useImperativeHandle(salvarRef, () => async () => {
+    await legendaSalvando.current;
+    if (alterado) await alterar.texto.mutateAsync(descricao);
+  });
 
   // Avisa antes de fechar a aba do navegador com texto não salvo
   useEffect(() => {
@@ -68,13 +76,13 @@ function Editor({ orcamento, relatorio }: { orcamento: Orcamento; relatorio: Rel
 
   return (
     <>
-      <div className="no-print mx-auto flex max-w-[860px] flex-col gap-5">
-        <section className="rounded-lg border border-linha bg-white p-5 sm:p-6">
-          <Campo rotulo="Descrição detalhada do problema e do serviço" dica="Use “Imprimir ou salvar PDF” com esta aba aberta para gerar o relatório.">
+      <div className="mx-auto flex max-w-[860px] flex-col gap-5">
+        <section className="rounded-lg border border-linha bg-superficie p-5 sm:p-6">
+          <Campo rotulo="Descrição detalhada do problema e do serviço" dica="Use “Baixar PDF” ou “Imprimir” com esta aba aberta para gerar o relatório.">
             {(p) => <Textarea {...p} rows={12} maxLength={20_000} value={descricao} onChange={(ev) => setDescricao(ev.target.value)} />}
           </Campo>
           <div className="mt-4 flex items-center justify-end gap-3">
-            {alterado && <span className="text-[13px] text-suave">Alterações não salvas</span>}
+            {alterado && <span className="text-pequeno text-suave">Alterações não salvas</span>}
             <Botao
               disabled={!alterado}
               carregando={alterar.texto.isPending}
@@ -85,9 +93,9 @@ function Editor({ orcamento, relatorio }: { orcamento: Orcamento; relatorio: Rel
           </div>
         </section>
 
-        <section className="rounded-lg border border-linha bg-white p-5 sm:p-6">
+        <section className="rounded-lg border border-linha bg-superficie p-5 sm:p-6">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-[17px] font-semibold">
+            <h2 className="text-destaque font-semibold">
               Fotos <span className="num text-sm font-normal text-suave">{fotos.length} de {RELATORIO_MAX_FOTOS}</span>
             </h2>
             <Botao variante="secundario" tamanho="sm" disabled={vagas <= 0} carregando={!!enviando} onClick={() => arquivos.current?.click()}>
@@ -116,7 +124,7 @@ function Editor({ orcamento, relatorio }: { orcamento: Orcamento; relatorio: Rel
                 <li key={f.id} className="overflow-hidden rounded-md border border-linha">
                   <Foto foto={f} className="aspect-[4/3] w-full bg-fundo/50 object-contain" />
                   <div className="flex items-center gap-1 border-t border-linha p-2">
-                    <Legenda foto={f} aoSalvar={(legenda) => alterar.legenda.mutate({ id: f.id, legenda })} />
+                    <Legenda foto={f} aoSalvar={(legenda) => (legendaSalvando.current = alterar.legenda.mutateAsync({ id: f.id, legenda }).catch(() => {}))} />
                     <Botao variante="fantasma" tamanho="icone" disabled={i === 0 || alterar.ordem.isPending} onClick={() => mover(i, i - 1)} aria-label={`Mover foto ${i + 1} para antes`}><ArrowLeft className="size-4" /></Botao>
                     <Botao variante="fantasma" tamanho="icone" disabled={i === fotos.length - 1 || alterar.ordem.isPending} onClick={() => mover(i, i + 1)} aria-label={`Mover foto ${i + 1} para depois`}><ArrowRight className="size-4" /></Botao>
                     <Botao variante="fantasma" tamanho="icone" onClick={() => setRemovendo(f)} aria-label={`Excluir foto ${i + 1}`} className="hover:text-perigo"><Trash2 className="size-4" /></Botao>
@@ -127,8 +135,6 @@ function Editor({ orcamento, relatorio }: { orcamento: Orcamento; relatorio: Rel
           )}
         </section>
       </div>
-
-      <FolhaRelatorio orcamento={orcamento} descricao={descricao} fotos={fotos} />
 
       <Confirmar
         aberto={!!removendo}
@@ -151,7 +157,7 @@ function Legenda({ foto, aoSalvar }: { foto: RelatorioFoto; aoSalvar: (legenda: 
       aria-label="Legenda da foto"
       placeholder="Legenda"
       maxLength={300}
-      className="h-9 min-w-0 flex-1"
+      className="h-10 min-w-0 flex-1"
       value={valor}
       onChange={(ev) => setValor(ev.target.value)}
       onKeyDown={(ev) => ev.key === 'Enter' && ev.currentTarget.blur()}
@@ -168,37 +174,5 @@ function Foto({ foto, className }: { foto: RelatorioFoto; className?: string }) 
     <div className={cn(className, 'grid place-items-center text-suave')}>
       {q.isError ? <ImageOff className="size-6" aria-label="Não foi possível carregar a foto" /> : <Loader2 className="size-6 animate-spin" aria-label="Carregando foto" />}
     </div>
-  );
-}
-
-/** Só aparece na impressão. */
-function FolhaRelatorio({ orcamento: o, descricao, fotos }: { orcamento: Orcamento; descricao: string; fotos: RelatorioFoto[] }) {
-  const { empresa } = useAuth();
-  return (
-    <article className={cn(estiloFolha, 'hidden print:block')}>
-      <TopoFolha orcamento={o} titulo="Relatório técnico do orçamento" mostrarValidade={false} />
-      {descricao.trim() && (
-        <section className="py-5 text-sm">
-          <h2 className="mb-1 font-semibold">Descrição</h2>
-          <p className="whitespace-pre-line">{descricao.trim()}</p>
-        </section>
-      )}
-      {fotos.length > 0 && (
-        <section className="py-5 text-sm">
-          <h2 className="mb-3 font-semibold">Fotos</h2>
-          <div className="grid grid-cols-2 gap-4">
-            {fotos.map((f) => (
-              <figure key={f.id} className="break-inside-avoid">
-                <Foto foto={f} className="h-[75mm] w-full border border-linha object-contain" />
-                {f.legenda && <figcaption className="mt-1 text-[13px] text-suave">{f.legenda}</figcaption>}
-              </figure>
-            ))}
-          </div>
-        </section>
-      )}
-      <footer className="mt-14 break-inside-avoid text-center text-[13px] text-suave">
-        <div className="mx-auto w-1/2 border-t border-grafite pt-2">{empresa?.responsavel || empresa?.nome}</div>
-      </footer>
-    </article>
   );
 }

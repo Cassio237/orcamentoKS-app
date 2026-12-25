@@ -1,5 +1,11 @@
 import { clsx, type ClassValue } from 'clsx';
-import { twMerge } from 'tailwind-merge';
+import { extendTailwindMerge } from 'tailwind-merge';
+
+// Tamanhos de texto criados no index.css. Sem esta lista, "text-corpo" seria tratado como cor
+// e apagaria a cor do texto (ex.: o texto branco do botão azul).
+const twMerge = extendTailwindMerge({
+  extend: { theme: { text: ['mini', 'pequeno', 'corpo', 'destaque', 'titulo', 'total'] } },
+});
 
 export const cn = (...inputs: ClassValue[]) => twMerge(clsx(inputs));
 

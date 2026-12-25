@@ -7,6 +7,7 @@ import { formatarMoeda, servicoSchema, type Servico, type ServicoInput } from '@
 import { useExcluirServico, useSalvarServico, useServicos } from '@/lib/consultas';
 import { aplicarErrosApi } from '@/lib/formulario';
 import { useDebounce } from '@/hooks/useDebounce';
+import { ImportarPlanilha } from '@/components/ImportarPlanilha';
 import { Botao } from '@/components/ui/botao';
 import { Campo, Input } from '@/components/ui/campos';
 import { Confirmar, Dialogo } from '@/components/ui/dialogo';
@@ -24,6 +25,7 @@ export function Servicos() {
   return (
     <>
       <Cabecalho titulo="Serviços" descricao="Cadastre os serviços que você faz para escolhê-los direto no orçamento.">
+        <ImportarPlanilha tipo="servico" />
         <Botao onClick={() => setEditando('novo')}>
           <Plus className="size-4" aria-hidden /> Novo serviço
         </Botao>
@@ -45,7 +47,7 @@ export function Servicos() {
             <thead>
               <tr>
                 <th>Serviço</th>
-                <th>Código</th>
+                <th>Código interno</th>
                 <th>Código externo</th>
                 <th className="text-right">Preço base</th>
                 <th className="w-24"><span className="sr-only">Ações</span></th>
@@ -111,13 +113,13 @@ function FormServico({ servico, aoFechar }: { servico?: Servico; aoFechar: () =>
         <Campo rotulo="Nome" erro={e.nome?.message} className="sm:col-span-6">
           {(p) => <Input {...p} autoFocus {...f.register('nome')} />}
         </Campo>
-        <Campo rotulo="Código" erro={e.codigo?.message} className="sm:col-span-2">
+        <Campo rotulo="Código interno" erro={e.codigo?.message} dica={servico ? undefined : 'Vazio: gerado automaticamente'} className="sm:col-span-3">
           {(p) => <Input {...p} {...f.register('codigo')} />}
         </Campo>
-        <Campo rotulo="Código externo" erro={e.codigoExterno?.message} className="sm:col-span-2">
+        <Campo rotulo="Código externo" erro={e.codigoExterno?.message} className="sm:col-span-3">
           {(p) => <Input {...p} {...f.register('codigoExterno')} />}
         </Campo>
-        <Campo rotulo="Preço base (R$)" erro={e.precoBase?.message} className="sm:col-span-2">
+        <Campo rotulo="Preço base (R$)" erro={e.precoBase?.message} className="sm:col-span-3">
           {(p) => <Input {...p} type="number" min={0} step="0.01" inputMode="decimal" className="num" {...f.register('precoBase')} />}
         </Campo>
         <div className="flex justify-end gap-2 sm:col-span-6">

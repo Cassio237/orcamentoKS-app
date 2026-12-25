@@ -3,13 +3,13 @@ import { Alert, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { formatarMoeda, type ItemEstoque } from '@orcamentoks/shared';
+import { formatarCodigos, formatarMoeda, type ItemEstoque } from '@orcamentoks/shared';
 import { api, urlArquivo } from '@/lib/api';
 import { avisar } from '@/lib/avisos';
 import { useAjustarEstoque, useExcluirItemEstoque, useMovimentacoes, type Movimentacao } from '@/lib/consultas';
 import { aplicarErrosApi } from '@/lib/formulario';
 import { formatarQtd, paraNumero } from '@/lib/utils';
-import { cor, fonte } from '@/lib/tema';
+import { cor, fonte, criarEstilos } from '@/lib/tema';
 import { Botao, BotaoIcone, Campo, Carregando, Secao, Segmentos, T, Vazio } from '@/components/ui';
 import { Tela } from '@/components/Tela';
 
@@ -81,7 +81,7 @@ export default function DetalheEstoque() {
             ))}
           </View>
           <T v="pequeno">
-            {[i.codigo && `Código ${i.codigo}`, i.codigoExterno && `Cód. externo ${i.codigoExterno}`, `${formatarMoeda(i.precoUnitario)} por ${i.unidade}`].filter(Boolean).join('   ')}
+            {[formatarCodigos(i), `${formatarMoeda(i.precoUnitario)} por ${i.unidade}`].filter(Boolean).join('   ')}
           </T>
           {!!i.informacoes && <T>{i.informacoes}</T>}
         </Secao>
@@ -122,10 +122,12 @@ export default function DetalheEstoque() {
   );
 }
 
-const e = StyleSheet.create({
-  foto: { height: 220, borderRadius: 8, borderWidth: 1, borderColor: cor.linha, backgroundColor: cor.branco },
+const e = criarEstilos(() =>
+  StyleSheet.create({
+  foto: { height: 220, borderRadius: 8, borderWidth: 1, borderColor: cor.linha, backgroundColor: cor.superficie },
   numeros: { flexDirection: 'row', gap: 8 },
   qtd: { fontFamily: fonte.semi, fontSize: 24, color: cor.texto, ...fonte.numeros },
   mov: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: cor.linha },
   movQtd: { fontFamily: fonte.semi, fontSize: 16, color: cor.texto, ...fonte.numeros },
-});
+  }),
+);

@@ -5,8 +5,10 @@ import { db, type Tx } from '../db';
 import { orcamentos, relatorioFotos, relatoriosTecnicos } from '../db/schema';
 import { armazenamento } from '../lib/armazenamento';
 import { AppError, conflito, naoEncontrado } from '../lib/erros';
-import { receberImagem, removerArquivos, salvarImagem } from '../lib/imagens';
-import { relatorioDto } from '../lib/serializar';
+import { lerLogo, receberImagem, removerArquivos, salvarImagem } from '../lib/imagens';
+import { cabecalhosPdf, limitePdf, pdfRelatorio } from '../lib/pdf';
+import { empresaDto, orcamentoDto, relatorioDto } from '../lib/serializar';
+import { buscarCompleto, buscarEmpresa } from './orcamentos';
 
 type P = { Params: { id: string } };
 type PFoto = { Params: { id: string; fotoId: string } };
@@ -24,14 +26,12 @@ export async function rotasRelatorio(app: FastifyInstance) {
     return o.id;
   };
 
-  const carregar = async (orcamentoId: string) =>
-    relatorioDto(
-      orcamentoId,
-      await db.query.relatoriosTecnicos.findFirst({
-        where: eq(relatoriosTecnicos.orcamentoId, orcamentoId),
-        with: { fotos: { orderBy: [asc(relatorioFotos.ordem), asc(relatorioFotos.criadoEm)] } },
-      }),
-    );
+  const buscarRelatorio = (orcamentoId: string) =>
+    db.query.relatoriosTecnicos.findFirst({
+      where: eq(relatoriosTecnicos.orcamentoId, orcamentoId),
+      with: { fotos: { orderBy: [asc(relatorioFotos.ordem), asc(relatorioFotos.criadoEm)] } },
+    });
+  const carregar = async (orcamentoId: string) => relatorioDto(orcamentoId, await buscarRelatorio(orcamentoId));
 
   const buscarFoto = async (orcamentoId: string, fotoId: string) => {
     const [f] = await db
@@ -54,6 +54,24 @@ export async function rotasRelatorio(app: FastifyInstance) {
   };
 
   app.get<P>('/', async (req) => carregar(await exigirOrcamento(req.params.id, req.usuario.empresaId)));
+
+  app.get<P>('/pdf', limitePdf, async (req, reply) => {
+    const { empresaId } = req.usuario;
+    const o = orcamentoDto(await buscarCompleto(db, req.params.id, empresaId));
+    const empresa = await buscarEmpresa(empresaId);
+    const relatorio = await buscarRelatorio(o.id);
+    const fotos = (relatorio?.fotos ?? []).map(({ chave, legenda }) => ({
+      legenda,
+      // Uma foto que falhe interrompe a geração: melhor avisar do que entregar um relatório incompleto
+      ler: async () => {
+        const arquivo = await armazenamento.ler(chave);
+        if (!arquivo) throw conflito('Uma das fotos do relatório não foi encontrada. Exclua essa foto, envie de novo e gere o PDF outra vez.');
+        return arquivo.dados;
+      },
+    }));
+    const pdf = await pdfRelatorio(o, empresaDto(empresa), await lerLogo(empresa.logoChave), relatorio?.descricao ?? '', fotos);
+    return reply.headers(cabecalhosPdf('relatorio', o.numero)).send(pdf);
+  });
 
   app.put<P>('/', async (req) => {
     const { descricao } = relatorioSchema.parse(req.body);

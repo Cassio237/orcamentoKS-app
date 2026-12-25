@@ -4,7 +4,7 @@ import { useFieldArray, useForm, useWatch, type Control, type Resolver, type Use
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Link2Off, ListChecks, PackageSearch, Plus, Trash2, UserRoundSearch } from 'lucide-react';
+import { Link2Off, ListChecks, PackageSearch, Plus, Trash2, TriangleAlert, UserRoundSearch } from 'lucide-react';
 import type { z } from 'zod';
 import {
   STATUS_BLOQUEADOS,
@@ -19,9 +19,9 @@ import {
 } from '@orcamentoks/shared';
 import { api, urlArquivo } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { useNovoOrcamentoPadrao, useOrcamento } from '@/lib/consultas';
+import { useNovoOrcamentoPadrao, useOrcamento, useProdutoDaPeca } from '@/lib/consultas';
 import { aplicarErrosApi } from '@/lib/formulario';
-import { cn, formatarData } from '@/lib/utils';
+import { cn, formatarData, formatarQtd } from '@/lib/utils';
 import { Botao } from '@/components/ui/botao';
 import { Campo, Input, Textarea } from '@/components/ui/campos';
 import { Carregando, SeloStatus, Vazio } from '@/components/ui/diversos';
@@ -30,8 +30,8 @@ import { SeletorCliente, SeletorEstoque, SeletorServico } from '@/components/orc
 
 type Saida = z.output<typeof orcamentoSchema>;
 type NumeroCampo = number | string;
-interface PecaForm { nome: string; itemEstoqueId: string | null; valorUnitario: NumeroCampo; quantidade: NumeroCampo }
-interface ItemForm { servicoId: string | null; tipo: string; descricao: string; valorUnitario: NumeroCampo; quantidade: NumeroCampo; pecas: PecaForm[] }
+interface PecaForm { nome: string; itemEstoqueId: string | null; codigo: string; codigoExterno: string; valorUnitario: NumeroCampo; quantidade: NumeroCampo }
+interface ItemForm { servicoId: string | null; codigo: string; codigoExterno: string; descricao: string; valorUnitario: NumeroCampo; quantidade: NumeroCampo; pecas: PecaForm[] }
 interface FormOrcamento {
   data: string;
   validade: string;
@@ -46,8 +46,8 @@ interface FormOrcamento {
   observacoes: string;
 }
 
-const itemVazio = (): ItemForm => ({ servicoId: null, tipo: '', descricao: '', valorUnitario: '', quantidade: 1, pecas: [] });
-const pecaVazia = (): PecaForm => ({ nome: '', itemEstoqueId: null, valorUnitario: '', quantidade: 1 });
+const itemVazio = (): ItemForm => ({ servicoId: null, codigo: '', codigoExterno: '', descricao: '', valorUnitario: '', quantidade: 1, pecas: [] });
+const pecaVazia = (): PecaForm => ({ nome: '', itemEstoqueId: null, codigo: '', codigoExterno: '', valorUnitario: '', quantidade: 1 });
 const n = (v: NumeroCampo) => Number(String(v).replace(',', '.')) || 0;
 
 const paraForm = (o: Orcamento): FormOrcamento => ({
@@ -59,11 +59,12 @@ const paraForm = (o: Orcamento): FormOrcamento => ({
   salvarCliente: false,
   itens: o.itens.map((i) => ({
     servicoId: i.servicoId,
-    tipo: i.tipo,
+    codigo: i.codigo,
+    codigoExterno: i.codigoExterno,
     descricao: i.descricao,
     valorUnitario: i.valorUnitario,
     quantidade: i.quantidade,
-    pecas: i.pecas.map((p) => ({ nome: p.nome, itemEstoqueId: p.itemEstoqueId, valorUnitario: p.valorUnitario, quantidade: p.quantidade })),
+    pecas: i.pecas.map((p) => ({ nome: p.nome, itemEstoqueId: p.itemEstoqueId, codigo: p.codigo, codigoExterno: p.codigoExterno, valorUnitario: p.valorUnitario, quantidade: p.quantidade })),
   })),
   descontoValor: o.descontoValor,
   descontoTipo: o.descontoTipo,
@@ -169,14 +170,19 @@ function FormularioOrcamento({ inicial, orcamento, numeroPrevisto }: { inicial: 
   );
 
   return (
-    <form onSubmit={salvar} noValidate>
+    <form
+      onSubmit={salvar}
+      noValidate
+      // Enter num campo não salva: o orçamento só é salvo pelos botões
+      onKeyDown={(ev) => ev.key === 'Enter' && ev.target instanceof HTMLInputElement && ev.preventDefault()}
+    >
       <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-sm text-suave">
             <Link to="/orcamentos" className="hover:text-texto">Orçamentos</Link>
             {orcamento && <> / <Link to={`/orcamentos/${orcamento.id}`} className="hover:text-texto">nº {orcamento.numero}</Link></>}
           </p>
-          <h1 className="mt-1 flex items-center gap-3 text-[28px] leading-tight font-semibold tracking-[-0.01em] [font-stretch:92%]">
+          <h1 className="mt-1 flex items-center gap-3 text-titulo leading-tight font-semibold tracking-[-0.01em] [font-stretch:92%]">
             {orcamento ? 'Editar orçamento' : 'Novo orçamento'}
             {orcamento && <SeloStatus status={orcamento.status} />}
           </h1>
@@ -206,9 +212,9 @@ function FormularioOrcamento({ inicial, orcamento, numeroPrevisto }: { inicial: 
               {empresa?.logo ? (
                 <img src={urlArquivo(empresa.logo)} alt="" className="size-14 rounded border border-linha object-contain p-1" />
               ) : (
-                <div className="grid size-14 place-items-center rounded border border-dashed border-linha text-[11px] text-suave">sem logo</div>
+                <div className="grid size-14 place-items-center rounded border border-dashed border-linha text-mini text-suave">sem logo</div>
               )}
-              <div className="min-w-0 text-[15px]">
+              <div className="min-w-0 text-corpo">
                 <p className="font-semibold">{empresa?.nome}</p>
                 <p className="text-suave">
                   {[empresa?.endereco, empresa?.telefone, empresa?.email].filter(Boolean).join(', ') || 'Endereço, telefone e e-mail ainda não preenchidos.'}
@@ -252,14 +258,21 @@ function FormularioOrcamento({ inicial, orcamento, numeroPrevisto }: { inicial: 
                   <Input {...p} type="tel" {...register('cliente.telefone', { onChange: (ev) => setValue('cliente.telefone', formatarTelefone(ev.target.value)) })} />
                 )}
               </Campo>
-              <Campo rotulo="E-mail" erro={e.cliente?.email?.message} className="sm:col-span-2">
+              <Campo rotulo="E-mail" erro={e.cliente?.email?.message} className="sm:col-span-4">
                 {(p) => <Input {...p} type="email" {...register('cliente.email')} />}
-              </Campo>
-              <Campo rotulo="Código do cliente" erro={e.codigoCliente?.message} className="sm:col-span-2">
-                {(p) => <Input {...p} {...register('codigoCliente')} />}
               </Campo>
             </div>
             <ClienteVinculo control={control} register={register} />
+          </Secao>
+
+          <Secao titulo="Informações adicionais">
+            <Campo
+              rotulo="Pedidos, requisições de compra e outras referências"
+              dica="Uma por linha. Aparece no orçamento logo abaixo do cliente."
+              erro={e.codigoCliente?.message}
+            >
+              {(p) => <Textarea {...p} rows={3} placeholder={'Ex.: Número Pedido \nRequisição'} {...register('codigoCliente')} />}
+            </Campo>
           </Secao>
 
           {/* Serviços */}
@@ -306,15 +319,15 @@ function FormularioOrcamento({ inicial, orcamento, numeroPrevisto }: { inicial: 
           <Botao type="submit" variante="secundario" carregando={formState.isSubmitting && imprimirDepois} onClick={() => setImprimirDepois(true)} className="justify-center">
             Salvar e imprimir
           </Botao>
-          {!orcamento && <p className="text-[13px] text-suave">O número é confirmado ao salvar.</p>}
-          {orcamento && <p className="text-[13px] text-suave">Criado em {formatarData(orcamento.criadoEm)}{orcamento.criadoPor ? ` por ${orcamento.criadoPor}` : ''}.</p>}
+          {!orcamento && <p className="text-pequeno text-suave">O número é confirmado ao salvar.</p>}
+          {orcamento && <p className="text-pequeno text-suave">Criado em {formatarData(orcamento.criadoEm)}{orcamento.criadoPor ? ` por ${orcamento.criadoPor}` : ''}.</p>}
         </Canhoto>
       </div>
 
       {/* No celular, o total e o botão de salvar ficam sempre à mão */}
-      <div className="no-print fixed inset-x-0 bottom-0 z-20 flex items-center justify-between gap-3 border-t border-linha bg-white px-4 py-3 lg:hidden">
+      <div className="no-print fixed inset-x-0 bottom-0 z-20 flex items-center justify-between gap-3 border-t border-linha bg-superficie px-4 py-3 lg:hidden">
         <div>
-          <p className="text-[13px] text-suave">Total</p>
+          <p className="text-pequeno text-suave">Total</p>
           <p className="num text-xl leading-none font-semibold text-carbono">{formatarMoeda(totais.total)}</p>
         </div>
         <Botao type="submit" carregando={formState.isSubmitting && !imprimirDepois} onClick={() => setImprimirDepois(false)}>
@@ -338,9 +351,9 @@ function FormularioOrcamento({ inicial, orcamento, numeroPrevisto }: { inicial: 
 
 function Secao({ titulo, acao, children }: { titulo: string; acao?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <section className="rounded-lg border border-linha bg-white p-5 sm:p-6">
+    <section className="rounded-lg border border-linha bg-superficie p-5 sm:p-6">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-[17px] font-semibold">{titulo}</h2>
+        <h2 className="text-destaque font-semibold">{titulo}</h2>
         {acao}
       </div>
       {children}
@@ -350,7 +363,7 @@ function Secao({ titulo, acao, children }: { titulo: string; acao?: React.ReactN
 
 function ClienteVinculo({ control, register }: { control: Control<FormOrcamento, unknown, Saida>; register: UseFormReturn<FormOrcamento, unknown, Saida>["register"] }) {
   const clienteId = useWatch({ control, name: 'clienteId' });
-  if (clienteId) return <p className="mt-3 text-[13px] text-suave">Vinculado a um cliente do cadastro. Alterações aqui valem só para este orçamento.</p>;
+  if (clienteId) return <p className="mt-3 text-pequeno text-suave">Vinculado a um cliente do cadastro. Alterações aqui valem só para este orçamento.</p>;
   return (
     <label className="mt-4 inline-flex cursor-pointer items-center gap-2 text-sm">
       <input type="checkbox" className="size-4 accent-carbono" {...register('salvarCliente')} />
@@ -370,11 +383,41 @@ function AlternarDesconto({ control, aoMudar }: { control: Control<FormOrcamento
           role="radio"
           aria-checked={tipo === t}
           onClick={() => aoMudar(t)}
-          className={cn('h-8 rounded px-3 text-sm font-medium', tipo === t ? 'bg-grafite text-white' : 'text-suave hover:text-texto')}
+          className={cn('h-9 rounded px-3.5 text-sm font-medium', tipo === t ? 'bg-grafite text-white' : 'text-suave hover:text-texto')}
         >
           {t === 'PERCENTUAL' ? '%' : 'R$'}
         </button>
       ))}
+    </div>
+  );
+}
+
+const RotuloPeca = ({ children }: { children: React.ReactNode }) => (
+  <span className="mb-1 block text-pequeno font-medium text-suave" aria-hidden>{children}</span>
+);
+
+/** Mostra a que produto do estoque a peça está ligada e avisa se o orçamento usa mais do que o disponível. */
+function SituacaoEstoque({ control, codigo, itemEstoqueId, aoDesvincular }: { control: Control<FormOrcamento, unknown, Saida>; codigo: string; itemEstoqueId: string | null; aoDesvincular: () => void }) {
+  const { empresa } = useAuth();
+  const itens = useWatch({ control, name: 'itens' });
+  const produto = useProdutoDaPeca(codigo, itemEstoqueId);
+  if (!produto) return null;
+  // A mesma peça pode aparecer em mais de um serviço: vale a soma
+  const usadas = (itens ?? [])
+    .flatMap((i) => i.pecas ?? [])
+    .filter((p) => p.itemEstoqueId === produto.id || p.codigo.trim() === produto.codigo)
+    .reduce((soma, p) => soma + n(p.quantidade), 0);
+  return (
+    <div className="flex flex-col items-start gap-1 text-pequeno">
+      <button type="button" className="inline-flex items-center gap-1 text-left text-carbono hover:underline" onClick={aoDesvincular} title="Desvincular do estoque">
+        Do estoque: {produto.nome} ({formatarQtd(produto.quantidadeDisponivel)} {produto.unidade} disponível) <Link2Off className="size-3 shrink-0" aria-hidden />
+      </button>
+      {usadas > produto.quantidadeDisponivel && (
+        <p role="alert" className="flex items-start gap-1.5 font-medium text-perigo">
+          <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+          Este orçamento usa {formatarQtd(usadas)} {produto.unidade}, acima do disponível.{empresa?.permitirSemEstoque === false && ' Não será possível aprovar.'}
+        </p>
+      )}
     </div>
   );
 }
@@ -393,19 +436,28 @@ function ItemServico({ form, indice, podeRemover, aoRemover }: { form: UseFormRe
     pecas: (item?.pecas ?? []).map((p) => ({ valorUnitario: n(p.valorUnitario), quantidade: n(p.quantidade) })),
   });
 
+  /** Desvincular limpa os códigos que vieram do cadastro (o código interno é o que liga a peça ao estoque). */
+  const limparCodigos = (campo: `itens.${number}` | `itens.${number}.pecas.${number}`) => {
+    setValue(`${campo}.codigo`, '', { shouldDirty: true });
+    setValue(`${campo}.codigoExterno`, '', { shouldDirty: true });
+  };
+
   return (
     <li className="rounded-md border border-linha">
       <div className="flex items-center justify-between gap-2 border-b border-linha bg-fundo/50 px-4 py-2">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span className="text-sm font-medium text-suave">Serviço {indice + 1}</span>
-          <button type="button" onClick={() => setSeletorServico(true)} className="inline-flex items-center gap-1 rounded text-[13px] font-medium text-carbono hover:underline">
+          <button type="button" onClick={() => setSeletorServico(true)} className="inline-flex items-center gap-1 rounded text-pequeno font-medium text-carbono hover:underline">
             <ListChecks className="size-3.5" aria-hidden /> Escolher do cadastro
           </button>
           {item?.servicoId && (
             <button
               type="button"
-              className="inline-flex items-center gap-1 text-[12px] text-suave hover:underline"
-              onClick={() => setValue(`itens.${indice}.servicoId`, null, { shouldDirty: true })}
+              className="inline-flex items-center gap-1 text-mini text-suave hover:underline"
+              onClick={() => {
+                setValue(`itens.${indice}.servicoId`, null, { shouldDirty: true });
+                limparCodigos(`itens.${indice}`);
+              }}
               title="Desvincular do cadastro"
             >
               Vinculado ao cadastro <Link2Off className="size-3" aria-hidden />
@@ -426,10 +478,13 @@ function ItemServico({ form, indice, podeRemover, aoRemover }: { form: UseFormRe
       </div>
 
       <div className="grid gap-3 p-4 sm:grid-cols-12">
-        <Campo rotulo="Tipo" erro={erros?.tipo?.message} className="sm:col-span-4">
-          {(p) => <Input {...p} placeholder="Ex.: Manutenção" {...register(`itens.${indice}.tipo`)} />}
+        <Campo rotulo="Código interno" erro={erros?.codigo?.message} className="sm:col-span-6">
+          {(p) => <Input {...p} maxLength={60} {...register(`itens.${indice}.codigo`)} />}
         </Campo>
-        <Campo rotulo="Descrição" erro={erros?.descricao?.message} className="sm:col-span-8">
+        <Campo rotulo="Código externo" erro={erros?.codigoExterno?.message} className="sm:col-span-6">
+          {(p) => <Input {...p} maxLength={60} {...register(`itens.${indice}.codigoExterno`)} />}
+        </Campo>
+        <Campo rotulo="Descrição" erro={erros?.descricao?.message} className="sm:col-span-12">
           {(p) => <Textarea {...p} rows={2} className="min-h-10" {...register(`itens.${indice}.descricao`)} />}
         </Campo>
         <Campo rotulo="Valor unitário (R$)" erro={erros?.valorUnitario?.message} className="sm:col-span-4">
@@ -444,47 +499,55 @@ function ItemServico({ form, indice, podeRemover, aoRemover }: { form: UseFormRe
       </div>
 
       {/* Peças do serviço */}
-      <div className="border-t border-linha px-4 pt-3 pb-4">
-        {pecas.fields.length > 0 && (
-          <div className="mb-3 hidden grid-cols-[minmax(0,1fr)_120px_96px_110px_36px] gap-2 text-[13px] font-medium text-suave sm:grid">
-            <span>Peça</span>
-            <span>Valor unit. (R$)</span>
-            <span>Qtd.</span>
-            <span className="text-right">Total</span>
-            <span />
-          </div>
-        )}
-        <ul className="flex flex-col gap-3 sm:gap-2">
+      <div className="@container border-t border-linha px-4 pt-3 pb-4">
+        <ul className="flex flex-col divide-y divide-linha">
           {pecas.fields.map((pc, j) => {
             const ep = erros?.pecas?.[j];
             const atual = item?.pecas?.[j];
+            const campo = `itens.${indice}.pecas.${j}` as const;
             return (
-              <li key={pc.id} className="grid grid-cols-2 gap-2 sm:grid-cols-[minmax(0,1fr)_120px_96px_110px_36px] sm:items-start">
-                <div className="col-span-2 sm:col-span-1">
-                  <div className="flex gap-1.5">
-                    <Input aria-label="Nome da peça" aria-invalid={!!ep?.nome} placeholder="Nome da peça" {...register(`itens.${indice}.pecas.${j}.nome`)} />
-                    <Botao variante="secundario" tamanho="icone" className="h-10 w-10" onClick={() => setSeletor(j)} aria-label="Escolher do estoque" title="Escolher do estoque">
-                      <PackageSearch className="size-4" />
-                    </Botao>
-                  </div>
-                  {atual?.itemEstoqueId && (
-                    <button
-                      type="button"
-                      className="mt-1 inline-flex items-center gap-1 text-[12px] text-carbono hover:underline"
-                      onClick={() => setValue(`itens.${indice}.pecas.${j}.itemEstoqueId`, null, { shouldDirty: true })}
-                      title="Desvincular do estoque"
-                    >
-                      Do estoque (reserva ao aprovar) <Link2Off className="size-3" aria-hidden />
-                    </button>
-                  )}
-                  {ep?.nome && <p className="mt-1 text-[13px] text-perigo">{ep.nome.message}</p>}
+              <li key={pc.id} className="grid gap-3 py-4 first:pt-1">
+                <div className="grid grid-cols-2 gap-2">
+                  <Campo rotulo="Código interno" erro={ep?.codigo?.message}>
+                    {(p) => <Input {...p} aria-label="Código interno da peça" maxLength={60} {...register(`${campo}.codigo`)} />}
+                  </Campo>
+                  <Campo rotulo="Código externo" erro={ep?.codigoExterno?.message}>
+                    {(p) => <Input {...p} aria-label="Código externo da peça" maxLength={60} {...register(`${campo}.codigoExterno`)} />}
+                  </Campo>
                 </div>
-                <Input aria-label="Valor unitário da peça" aria-invalid={!!ep?.valorUnitario} type="number" min={0} step="0.01" inputMode="decimal" className="num" {...register(`itens.${indice}.pecas.${j}.valorUnitario`)} />
-                <Input aria-label="Quantidade da peça" aria-invalid={!!ep?.quantidade} type="number" min={0} step="any" inputMode="decimal" className="num" {...register(`itens.${indice}.pecas.${j}.quantidade`)} />
-                <p className="num self-center text-right text-[15px]">{formatarMoeda(totalLinha({ valorUnitario: n(atual?.valorUnitario ?? 0), quantidade: n(atual?.quantidade ?? 0) }))}</p>
-                <Botao variante="fantasma" tamanho="icone" onClick={() => pecas.remove(j)} aria-label={`Remover peça ${j + 1}`} className="justify-self-end hover:text-perigo">
-                  <Trash2 className="size-4" />
-                </Botao>
+                <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_40px] items-end gap-2 @sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_40px] @2xl:grid-cols-[minmax(0,1fr)_120px_96px_110px_36px]">
+                  <div className="col-span-3 @sm:col-span-4 @2xl:col-span-1">
+                    <RotuloPeca>Peça</RotuloPeca>
+                    <div className="flex gap-1.5">
+                      <Input aria-label="Nome da peça" aria-invalid={!!ep?.nome} placeholder="Nome da peça" {...register(`${campo}.nome`)} />
+                      <Botao variante="secundario" tamanho="icone" className="size-11" onClick={() => setSeletor(j)} aria-label="Escolher do estoque" title="Escolher do estoque">
+                        <PackageSearch className="size-4" />
+                      </Botao>
+                    </div>
+                  </div>
+                  <div>
+                    <RotuloPeca>Valor unit. (R$)</RotuloPeca>
+                    <Input aria-label="Valor unitário da peça" aria-invalid={!!ep?.valorUnitario} type="number" min={0} step="0.01" inputMode="decimal" className="num" {...register(`${campo}.valorUnitario`)} />
+                  </div>
+                  <div>
+                    <RotuloPeca>Qtd.</RotuloPeca>
+                    <Input aria-label="Quantidade da peça" aria-invalid={!!ep?.quantidade} type="number" min={0} step="any" inputMode="decimal" className="num" {...register(`${campo}.quantidade`)} />
+                  </div>
+                  <p className="num order-last col-span-3 text-right text-corpo @sm:order-none @sm:col-span-1 @sm:flex @sm:h-11 @sm:items-center @sm:justify-end">{formatarMoeda(totalLinha({ valorUnitario: n(atual?.valorUnitario ?? 0), quantidade: n(atual?.quantidade ?? 0) }))}</p>
+                  <Botao variante="fantasma" tamanho="icone" onClick={() => pecas.remove(j)} aria-label={`Remover peça ${j + 1}`} className="justify-self-end hover:text-perigo">
+                    <Trash2 className="size-4" />
+                  </Botao>
+                </div>
+                {ep?.nome && <p className="text-pequeno text-perigo">{ep.nome.message}</p>}
+                <SituacaoEstoque
+                  control={control}
+                  codigo={atual?.codigo ?? ''}
+                  itemEstoqueId={atual?.itemEstoqueId ?? null}
+                  aoDesvincular={() => {
+                    setValue(`${campo}.itemEstoqueId`, null, { shouldDirty: true });
+                    limparCodigos(campo);
+                  }}
+                />
               </li>
             );
           })}
@@ -499,6 +562,8 @@ function ItemServico({ form, indice, podeRemover, aoRemover }: { form: UseFormRe
         aoMudar={setSeletorServico}
         aoEscolher={(s) => {
           setValue(`itens.${indice}.servicoId`, s.id, { shouldDirty: true });
+          setValue(`itens.${indice}.codigo`, s.codigo, { shouldDirty: true });
+          setValue(`itens.${indice}.codigoExterno`, s.codigoExterno, { shouldDirty: true });
           setValue(`itens.${indice}.descricao`, s.nome, { shouldDirty: true, shouldValidate: true });
           setValue(`itens.${indice}.valorUnitario`, s.precoBase, { shouldDirty: true, shouldValidate: true });
         }}
@@ -512,6 +577,8 @@ function ItemServico({ form, indice, podeRemover, aoRemover }: { form: UseFormRe
           pecas.update(seletor, {
             nome: est.nome,
             itemEstoqueId: est.id,
+            codigo: est.codigo,
+            codigoExterno: est.codigoExterno,
             valorUnitario: est.precoUnitario,
             quantidade: n(atual?.quantidade ?? 0) > 0 ? atual!.quantidade : 1,
           });

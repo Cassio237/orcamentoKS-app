@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { formatarCpfCnpj, formatarMoeda, type Cliente, type ItemEstoque, type Servico } from '@orcamentoks/shared';
+import { formatarCodigos, formatarCpfCnpj, formatarMoeda, type Cliente, type ItemEstoque, type Servico } from '@orcamentoks/shared';
 import { useClientes, useEstoque, useServicos } from '@/lib/consultas';
 import { useDebounce } from '@/hooks/useDebounce';
 import { cn, formatarQtd } from '@/lib/utils';
@@ -31,7 +31,7 @@ export function SeletorCliente({ aberto, aoMudar, aoEscolher }: { aberto: boolea
                 className="flex w-full flex-col items-start px-4 py-3 text-left hover:bg-carbono-claro/50 focus-visible:bg-carbono-claro/50"
               >
                 <span className="font-medium">{c.razaoSocial}</span>
-                <span className="num text-[13px] text-suave">{formatarCpfCnpj(c.cpfCnpj)}</span>
+                <span className="num text-pequeno text-suave">{formatarCpfCnpj(c.cpfCnpj)}</span>
               </button>
             </li>
           ))}
@@ -85,7 +85,7 @@ export function SeletorEstoque({ aberto, aoMudar, aoEscolher }: { aberto: boolea
                     <Miniatura foto={i.foto} />
                     <div>
                       <span className="font-medium">{i.nome}</span>
-                      {i.codigo && <span className="ml-2 text-[13px] text-suave">{i.codigo}</span>}
+                      <span className="block text-pequeno text-suave">{formatarCodigos(i)}</span>
                     </div>
                   </div>
                 </td>
@@ -129,7 +129,7 @@ export function SeletorServico({ aberto, aoMudar, aoEscolher }: { aberto: boolea
               >
                 <span>
                   <span className="font-medium">{s.nome}</span>
-                  {s.codigo && <span className="ml-2 text-[13px] text-suave">{s.codigo}</span>}
+                  <span className="block text-pequeno text-suave">{formatarCodigos(s)}</span>
                 </span>
                 <span className="num shrink-0">{formatarMoeda(s.precoBase)}</span>
               </button>

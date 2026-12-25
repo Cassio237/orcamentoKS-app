@@ -4,9 +4,15 @@ import { BrowserRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'sonner';
 import { AuthProvider } from './lib/auth';
+import { useTema } from './lib/tema';
 import { ApiError } from './lib/api';
 import { App } from './App';
 import './index.css';
+
+function Avisos() {
+  const { tema } = useTema();
+  return <Toaster position="bottom-right" richColors closeButton theme={tema === 'escuro' ? 'dark' : 'light'} toastOptions={{ style: { fontFamily: 'inherit' } }} />;
+}
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -24,7 +30,7 @@ createRoot(document.getElementById('root')!).render(
       <BrowserRouter>
         <AuthProvider>
           <App />
-          <Toaster position="bottom-right" richColors closeButton toastOptions={{ style: { fontFamily: 'inherit' } }} />
+          <Avisos />
         </AuthProvider>
       </BrowserRouter>
     </QueryClientProvider>

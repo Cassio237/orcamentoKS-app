@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { Fragment, useEffect } from 'react';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -10,6 +10,7 @@ import { ApiError } from '@/lib/api';
 import { Avisos, Botao, T } from '@/components/ui';
 import { View } from 'react-native';
 import { cor } from '@/lib/tema';
+import { TemaProvider, useTema } from '@/lib/temaApp';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -33,7 +34,7 @@ function Navegacao() {
 
   if (semConexao) {
     return (
-      <View style={{ flex: 1, backgroundColor: cor.grafite, justifyContent: 'center', padding: 24, gap: 12 }}>
+      <View style={{ flex: 1, backgroundColor: cor.barra, justifyContent: 'center', padding: 24, gap: 12 }}>
         <T v="titulo" style={{ color: cor.branco }}>Sem conexão</T>
         <T style={{ color: 'rgba(255,255,255,.75)' }}>Não foi possível falar com o servidor. Confira sua internet e tente de novo.</T>
         <Botao titulo="Tentar de novo" onPress={tentarDeNovo} style={{ marginTop: 8 }} />
@@ -53,6 +54,17 @@ function Navegacao() {
   );
 }
 
+/** Ao trocar de tema, as telas são montadas de novo para pegar as cores novas. */
+function Telas() {
+  const { esquema } = useTema();
+  return (
+    <Fragment key={esquema}>
+      <Navegacao />
+      <Avisos />
+    </Fragment>
+  );
+}
+
 export default function RootLayout() {
   const [fontes] = useFonts({ Archivo_400Regular, Archivo_500Medium, Archivo_600SemiBold });
   if (!fontes) return null;
@@ -60,9 +72,10 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
-          <StatusBar style="light" />
-          <Navegacao />
-          <Avisos />
+          <TemaProvider>
+            <StatusBar style="light" />
+            <Telas />
+          </TemaProvider>
         </AuthProvider>
       </QueryClientProvider>
     </SafeAreaProvider>

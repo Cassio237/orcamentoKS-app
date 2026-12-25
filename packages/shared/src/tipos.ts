@@ -1,3 +1,4 @@
+import type { CoresDocumento } from './cores';
 import type { StatusOrcamento, Papel } from './status';
 import type { DescontoTipo } from './calculos';
 
@@ -12,7 +13,7 @@ export interface Usuario {
   criadoEm: string;
 }
 
-export interface Empresa {
+export interface Empresa extends CoresDocumento {
   id: string;
   nome: string;
   cpfCnpj: string;
@@ -24,6 +25,8 @@ export interface Empresa {
   logo: string | null;
   validadePadraoDias: number;
   observacoesPadrao: string;
+  /** Se falso, a API recusa aprovar orçamento que use mais peças do que o disponível. */
+  permitirSemEstoque: boolean;
 }
 
 export interface Sessao {
@@ -71,6 +74,20 @@ export interface ItemEstoque {
   quantidadeDisponivel: number;
 }
 
+/** Peça de um orçamento em quantidade maior que a disponível no estoque. */
+export interface FaltaEstoque {
+  itemEstoqueId: string;
+  nome: string;
+  unidade: string;
+  necessario: number;
+  disponivel: number;
+}
+
+export interface FaltasOrcamento {
+  permitirSemEstoque: boolean;
+  itens: FaltaEstoque[];
+}
+
 export interface Servico {
   id: string;
   nome: string;
@@ -83,6 +100,9 @@ export interface Peca {
   id: string;
   nome: string;
   itemEstoqueId: string | null;
+  /** Código interno: copiado do estoque ou digitado. Se existir no estoque, a API vincula a peça ao produto. */
+  codigo: string;
+  codigoExterno: string;
   valorUnitario: number;
   quantidade: number;
   valorTotal: number;
@@ -92,7 +112,9 @@ export interface ItemOrcamento {
   id: string;
   /** Serviço do catálogo que originou o item, se houver. */
   servicoId: string | null;
-  tipo: string;
+  /** Código interno: copiado do catálogo ou digitado. */
+  codigo: string;
+  codigoExterno: string;
   descricao: string;
   valorUnitario: number;
   quantidade: number;

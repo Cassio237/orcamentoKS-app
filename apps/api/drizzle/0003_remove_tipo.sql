@@ -1,0 +1,1 @@
+ALTER TABLE "orcamento_itens" DROP COLUMN "tipo";
